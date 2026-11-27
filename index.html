@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Detetive do Rótulo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: brincalhão e acolhedor, para mostrar a uma criança — nunca assustador
+   IDEA: abrir o pacote e despejar na mesa o que está escondido dentro: cubinhos de açúcar, sachês de sal, colherzinhas de óleo
+   PICTURE: pilhas de objetos desenhados que "caem" um a um, com régua do limite do dia
+   COLOUR and TYPE: céu claro, tinta azul-escura, amarelo-sol de apoio, vermelho-tomate só no sal; Baloo 2 + Nunito
+   LAYOUT: título curto e câmera grande; depois foto pequena, chave porção/pacote, três cartões grandes, tabela completa recolhida */
+:root{color-scheme:light dark;--bg:light-dark(#e3f4ff,#0f1d2e);--card:light-dark(#ffffff,#18293f);--ink:light-dark(#18284a,#eef4ff);--mute:light-dark(#4f5f7f,#a8b8d4);--line:light-dark(#18284a,#cfdcf2);--sun:#ffcc2e;--tom:#ff5a4e;--ok:light-dark(#1f8a4c,#6fd99a);--slot:light-dark(#c9def0,#2b4262)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,52px) max(5vw,16px);max-width:1100px;margin:0 auto}
+h1{font:800 clamp(34px,6vw,52px)/1.05 "Baloo 2",sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:800 26px/1.15 "Baloo 2",sans-serif;margin:0}
+.sub{color:var(--mute);margin:0 0 22px;max-width:58ch}
+.drop{display:grid;place-items:center;text-align:center;gap:12px;min-height:340px;border:4px dashed var(--line);border-radius:28px;padding:28px 18px;background:var(--card);cursor:pointer;position:relative}
+.drop.over{background:var(--sun);color:#18284a}
+.drop .big{font:800 28px/1.1 "Baloo 2",sans-serif}
+.drop small{color:var(--mute);font-size:15px}
+.drop svg{width:170px;height:130px}
+input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
+.btn{font:800 17px/1 Nunito,sans-serif;min-height:48px;padding:0 22px;border:3px solid var(--line);border-radius:24px;background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;position:relative}
+.btn.ghost{background:transparent;color:var(--ink)}
+.btn:focus-visible,input:focus-visible,.seg button:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.btn[disabled]{opacity:.5;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.top{display:grid;grid-template-columns:120px minmax(0,1fr);gap:18px;align-items:center;margin-bottom:22px}
+.top img{width:120px;height:120px;object-fit:cover;border-radius:18px;border:3px solid var(--line);background:var(--card)}
+.pname{font:800 clamp(28px,5vw,40px)/1.05 "Baloo 2",sans-serif;margin:0 0 8px;text-wrap:balance}
+.seg{display:inline-flex;background:var(--card);border:3px solid var(--line);border-radius:26px;padding:3px;gap:3px}
+.seg button{font:800 16px Nunito,sans-serif;min-height:44px;padding:0 18px;border:0;border-radius:22px;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--sun);color:#18284a}
+.seg button[disabled]{opacity:.4;cursor:not-allowed}
+.kid{font:700 20px/1.45 Nunito,sans-serif;background:var(--sun);color:#18284a;border-radius:22px;padding:16px 20px;margin:0 0 22px;max-width:62ch}
+.status{display:flex;gap:14px;align-items:center;padding:20px;border-radius:22px;background:var(--card);font-weight:800;font-size:18px}
+.spin{width:44px;height:44px;flex:none;animation:b 1s ease-in-out infinite}
+@keyframes b{50%{transform:translateY(-8px) rotate(8deg)}}
+.err{background:var(--card);border:3px solid var(--tom);padding:16px 18px;border-radius:22px;font-weight:700}
+.cards{display:grid;gap:18px}
+.card{background:var(--card);border-radius:28px;padding:22px clamp(16px,3vw,28px);border:3px solid var(--line)}
+.head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:12px}
+.count{font:800 clamp(36px,7vw,56px)/1 "Baloo 2",sans-serif}
+.count small{font:800 20px Nunito,sans-serif;margin-left:6px}
+.grams{color:var(--mute);font-weight:700;white-space:nowrap}
+.pile{display:flex;flex-wrap:wrap;gap:6px;min-height:52px;align-items:flex-end;padding:6px 0 4px}
+.pile .it{width:46px;height:46px;flex:none;overflow:hidden;position:relative;animation:pop .35s both cubic-bezier(.3,1.6,.6,1)}
+.pile .it svg{width:46px;height:46px;display:block}
+.pile .more{font:800 22px "Baloo 2",sans-serif;align-self:center;padding-left:6px}
+@keyframes pop{from{transform:translateY(-30px) scale(.4);opacity:0}}
+@media(prefers-reduced-motion:reduce){.pile .it,.spin{animation:none}}
+.none{font-weight:700;color:var(--ok)}
+.meter{margin-top:14px}
+.meter .bar{height:22px;border-radius:11px;background:var(--slot);overflow:hidden;position:relative}
+.meter .fill{height:100%;border-radius:11px;transition:width .6s}
+.meter p{margin:6px 0 0;font-weight:700}
+.lupas{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 20px}
+.lupa{display:flex;align-items:center;gap:8px;background:#111;color:#fff;border:2px solid #fff;outline:2px solid #111;padding:8px 12px;font:800 14px/1.1 Nunito,sans-serif;text-transform:uppercase;border-radius:4px}
+.lupa svg{width:20px;height:20px;flex:none}
+.goods{display:flex;flex-wrap:wrap;gap:10px;margin-top:4px}
+.good{background:var(--card);border:3px solid var(--ok);border-radius:20px;padding:8px 14px;font-weight:800}
+details{margin-top:22px;background:var(--card);border-radius:22px;border:3px solid var(--line);padding:4px 18px}
+summary{font:800 18px Nunito,sans-serif;min-height:48px;display:flex;align-items:center;cursor:pointer}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:6px 0 14px}
+th{text-align:right;padding:6px 4px;border-bottom:2px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+td{padding:6px 4px;border-bottom:1px solid var(--slot);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td:first-child{white-space:normal;font-weight:700}
+tr.sub td:first-child{font-weight:500;padding-left:16px}
+.por{color:var(--mute);font-size:15px;margin:4px 0 0}
+.ask{margin-top:22px}
+.ask form{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ask input{flex:1 1 240px;font:16px Nunito,sans-serif;min-height:48px;padding:0 16px;border:3px solid var(--line);border-radius:24px;background:var(--card);color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);cursor:pointer}
+.ans{margin-top:12px;white-space:pre-wrap;max-width:64ch;font-size:18px}
+.cfg ol{margin:0 0 12px;padding-left:22px}.cfg p{margin:0 0 10px}.cfg a{color:inherit;font-weight:800}
+.cfgrow{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:8px}
+.cfgrow input,.cfgrow select{flex:1 1 220px;font:16px Nunito,sans-serif;min-height:48px;padding:0 14px;border:3px solid var(--line);border-radius:24px;background:var(--bg);color:var(--ink)}
+.cfgrow select{flex:0 1 220px}
+.cfgmsg{font-weight:800;color:var(--ok)}
+.hist{margin-top:26px}.hist h2{margin-bottom:10px;font-size:22px}
+.hist button{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.foot{color:var(--mute);font-size:13px;margin-top:26px;max-width:72ch}
+[hidden]{display:none!important}
+@media(max-width:600px){.top{grid-template-columns:80px minmax(0,1fr)}.top img{width:80px;height:80px}.pile .it,.pile .it svg{width:36px;height:36px}table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="cube" viewBox="0 0 46 46"><path d="M23 6 40 15 23 24 6 15Z" fill="#fff"/><path d="M6 15 23 24V42L6 33Z" fill="#eef1f6"/><path d="M40 15 23 24V42L40 33Z" fill="#c9d2e0"/><path d="M23 6 40 15V33L23 42 6 33V15Z" fill="none" stroke="#18284a" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="15" r="1.3" fill="#c9d2e0"/><circle cx="25" cy="13" r="1.3" fill="#c9d2e0"/><circle cx="13" cy="28" r="1.2" fill="#c9d2e0"/></symbol>
+  <symbol id="salt" viewBox="0 0 46 46"><rect x="8" y="5" width="30" height="37" rx="3" fill="#fff" stroke="#18284a" stroke-width="2"/><path d="M8 9h30M8 38h30" stroke="#18284a" stroke-width="1.5" stroke-dasharray="2 2"/><rect x="8" y="14" width="30" height="16" fill="#ff5a4e"/><text x="23" y="26.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="10" fill="#fff">SAL</text></symbol>
+  <symbol id="oil" viewBox="0 0 46 46"><ellipse cx="17" cy="27" rx="12" ry="9" fill="#ffe27a" stroke="#18284a" stroke-width="2"/><ellipse cx="14" cy="24" rx="5" ry="2.6" fill="#fff6c8"/><path d="M28 24 43 12" stroke="#18284a" stroke-width="4" stroke-linecap="round"/><path d="M17 6c3 4 5 6 5 8.5a5 5 0 0 1-10 0C12 12 14 10 17 6Z" fill="#ffcc2e" stroke="#18284a" stroke-width="1.6"/></symbol>
+</svg>
+<main class="band">
+  <section id="start">
+    <h1>Detetive do Rótulo</h1>
+    <p class="sub">Tire uma foto da tabela nutricional e descubra quanto açúcar, sal e gordura estão escondidos dentro do alimento, em cubinhos, sachês e colherzinhas.</p>
+    <label class="drop" id="drop">
+      <svg viewBox="0 0 170 130" aria-hidden="true"><rect x="20" y="30" width="80" height="92" rx="10" fill="var(--sun)" stroke="var(--line)" stroke-width="4"/><path d="M20 30l10-16h60l10 16" fill="#fff" stroke="var(--line)" stroke-width="4" stroke-linejoin="round"/><rect x="32" y="50" width="56" height="54" rx="4" fill="#fff" stroke="var(--line)" stroke-width="3"/><path d="M38 62h44M38 72h44M38 82h44M38 92h30" stroke="var(--line)" stroke-width="3"/><circle cx="118" cy="64" r="30" fill="rgba(255,255,255,.55)" stroke="var(--line)" stroke-width="7"/><path d="M140 86l20 20" stroke="var(--line)" stroke-width="11" stroke-linecap="round"/></svg>
+      <span class="big">Fotografar a tabela</span>
+      <small>No celular abre a câmera. No computador, escolha ou arraste uma imagem.</small>
+      <input type="file" id="file" accept="image/*" capture="environment" aria-label="Tirar ou escolher foto da tabela nutricional">
+    </label>
+    <details class="cfg" id="cfg">
+      <summary>Configurar a chave do Gemini</summary>
+      <p>Só precisa fazer uma vez em cada aparelho. A chave fica guardada apenas neste navegador.</p>
+      <ol>
+        <li>Entre em <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> com sua conta Google.</li>
+        <li>Clique em <b>Create API key</b> e copie a chave.</li>
+        <li>Cole aqui embaixo e toque em Salvar.</li>
+      </ol>
+      <form id="cfgForm" class="cfgrow">
+        <input id="keyIn" type="password" placeholder="Cole a chave aqui (começa com AIza…)" autocomplete="off" spellcheck="false">
+        <select id="modelIn" aria-label="Modelo do Gemini"></select>
+        <button class="btn" type="submit">Salvar</button>
+        <button class="btn ghost" type="button" id="keyDel">Apagar chave</button>
+      </form>
+      <p class="cfgmsg" id="cfgMsg" role="status"></p>
+    </details>
+    <div class="hist" id="hist" hidden><h2>Já investigados</h2><div class="row" id="histList"></div></div>
+  </section>
+
+  <section id="result" hidden>
+    <div class="top">
+      <img id="preview" alt="Foto da tabela">
+      <div>
+        <p class="pname" id="pname">Investigando…</p>
+        <div class="row">
+          <div class="seg" role="group" aria-label="Quantidade">
+            <button type="button" id="mPor" aria-pressed="true">1 porção</button>
+            <button type="button" id="mPac" aria-pressed="false">Pacote inteiro</button>
+          </div>
+          <label class="btn ghost">Nova foto<input type="file" id="file2" accept="image/*" capture="environment" aria-label="Tirar nova foto"></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="status" id="status" hidden><svg class="spin" viewBox="0 0 46 46" aria-hidden="true"><use href="#cube"/></svg><span id="statusText">Abrindo o pacote…</span></div>
+    <div class="err" id="err" hidden></div>
+
+    <div id="out" hidden>
+      <p class="kid" id="kid"></p>
+      <div class="lupas" id="lupas"></div>
+      <div class="cards" id="cards"></div>
+      <div class="goods" id="goods"></div>
+
+      <div class="ask">
+        <h2>Pergunte ao detetive</h2>
+        <form id="askForm"><input id="q" placeholder="Ex.: posso comer isso todo dia?" autocomplete="off"><button class="btn" id="askBtn">Perguntar</button></form>
+        <div class="chips" id="chips"></div>
+        <p class="ans" id="ans"></p>
+      </div>
+
+      <details>
+        <summary>Ver a tabela completa (para adultos)</summary>
+        <p class="por" id="por"></p>
+        <table class="stack" id="tbl"><thead><tr><th>Nutriente</th><th id="h100">100 g</th><th>Porção</th><th>%VD</th></tr></thead><tbody></tbody></table>
+      </details>
+    </div>
+  </section>
+
+  <p class="foot">Como contamos: 1 cubinho de açúcar ≈ 4 g · 1 sachê de sal ≈ 1 g de sal (sal = sódio × 2,5) · 1 colherzinha de óleo ≈ 5 g de gordura. Limite do dia usado como referência: até 25 g de açúcar (cerca de 6 cubinhos) e menos de 5 g de sal, que é o limite da OMS para adultos — para crianças, o ideal é menos ainda. A leitura é feita pela IA do Google Gemini (no plano gratuito, o Google pode usar as fotos enviadas para melhorar seus produtos) e pode errar em fotos tremidas: confira na embalagem. Não substitui orientação de pediatra ou nutricionista.</p>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : null;
+const fmt = (v, d = 1) => v == null ? '—' : v.toLocaleString('pt-BR', {maximumFractionDigits: d});
+const LUPA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M15 15l6 6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
+// ===== CONFIGURAÇÃO (preencha UMA das duas) ==================================
+// Recomendado: endereço do seu Cloudflare Worker (a chave fica escondida lá).
+const PROXY_URL = '';            // ex.: 'https://detetive.SEU-NOME.workers.dev'
+// Alternativa só para testar no seu computador: a chave direto aqui.
+// NÃO publique no GitHub com a chave aqui: o Google desativa chaves expostas.
+const CHAVE_GEMINI = '';
+// ============================================================================
+const FIXO = !!(PROXY_URL.trim() || CHAVE_GEMINI.trim());
+const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'];
+const K_KEY = 'detetive-gemini-key', K_MODEL = 'detetive-gemini-model';
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v){ try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+const toB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+
+async function gemini(prompt, blob, json){
+  const proxy = PROXY_URL.trim().replace(/\/+$/, '');
+  const key = CHAVE_GEMINI.trim() || store.get(K_KEY);
+  if (!proxy && !key) throw {code: 'no_key'};
+  const parts = [{text: prompt}];
+  if (blob) parts.push({inline_data: {mime_type: 'image/jpeg', data: await toB64(blob)}});
+  const body = JSON.stringify({contents: [{role: 'user', parts}], generationConfig: Object.assign({temperature: 0.2}, json ? {responseMimeType: 'application/json'} : {})});
+  const pref = store.get(K_MODEL) || MODELS[0];
+  const order = [pref, ...MODELS.filter(m => m !== pref)];
+  let last = {code: 'failed'};
+  for (const model of order) {
+    let res;
+    try {
+      res = proxy
+        ? await fetch(`${proxy}/?model=${encodeURIComponent(model)}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body})
+        : await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {method: 'POST', headers: {'Content-Type': 'application/json', 'x-goog-api-key': key}, body});
+    } catch { throw {code: 'network'}; }
+    let data = {}; try { data = await res.json(); } catch {}
+    const msg = (data.error && data.error.message) || '';
+    if (res.ok) {
+      const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      if (!text) { last = {code: 'blocked'}; continue; }
+      if (model !== pref) store.set(K_MODEL, model);
+      return text;
+    }
+    if (res.status === 400 && /api key/i.test(msg) || res.status === 401 || res.status === 403) throw {code: 'bad_key', message: msg};
+    if (res.status === 429 && !/limit: ?0\b/.test(msg)) throw {code: 'rate_limited', message: msg};
+    last = {code: 'failed', message: msg};
+  }
+  throw last;
+}
+function errMsg(e, what){
+  const c = e && e.code;
+  if (c === 'no_key') return 'Falta colocar a chave do Gemini. Abra "Configurar a chave do Gemini" logo abaixo da área da foto.';
+  if (c === 'bad_key') return FIXO ? 'O detetive está de folga agora. Peça para um adulto conferir a chave do Gemini no site.' : 'A chave do Gemini não foi aceita. Confira se copiou certinho em "Configurar a chave do Gemini".';
+  if (c === 'rate_limited') return 'O limite gratuito do Gemini foi atingido por agora. Espere um minutinho (ou até amanhã) e tente de novo.';
+  if (c === 'network') return 'Sem conexão com o Gemini. Confira a internet e tente de novo.';
+  return what;
+}
+function needKey(){
+  if (FIXO) { $('cfg').hidden = true; return false; }
+  const k = !store.get(K_KEY); $('cfg').open = k; return k;
+}
+let current = null, mode = 'porcao';
+
+const PROMPT = `Você está lendo a FOTO de uma tabela nutricional de embalagem (provavelmente brasileira, padrão ANVISA RDC 429/2020).
+Leia os valores exatamente como impressos. Não invente: se algo estiver ilegível ou não existir, use null.
+Números devem ser números JSON (use ponto decimal), sem unidade.
+
+"alto_em": inclua só entre "açúcar adicionado", "gordura saturada", "sódio" — se a embalagem mostrar o selo da lupa OU se por 100 g/100 ml passar: sólidos açúcar adicionado ≥ 15 g, gordura saturada ≥ 6 g, sódio ≥ 600 mg; líquidos ≥ 7,5 g, ≥ 3 g, ≥ 300 mg.
+
+"frase_crianca": 2 frases curtas para uma CRIANÇA de 5 a 10 anos, gentis e divertidas, sem assustar e sem culpa. Use a ideia de "comida de todo dia" x "comida de vez em quando" (Guia Alimentar brasileiro). Nunca diga que a comida é veneno, ruim ou que engorda.
+
+Responda APENAS com JSON:
+{
+ "legivel": true,
+ "motivo_ilegivel": null,
+ "produto": "nome se aparecer, senão null",
+ "liquido": false,
+ "porcao_texto": "30 g (2 biscoitos)",
+ "porcao_g": 30,
+ "porcoes_embalagem": 5,
+ "peso_embalagem_g": 150,
+ "porcao": {"kcal":0,"acucar_total_g":0,"acucar_adicionado_g":0,"sodio_mg":0,"gordura_total_g":0,"gordura_saturada_g":0,"fibra_g":0,"proteina_g":0},
+ "tabela": [{"nome":"Valor energético","sub":false,"por_100":"420 kcal","por_porcao":"126 kcal","vd":"6%"}],
+ "alto_em": [],
+ "frase_crianca": "...",
+ "perguntas_sugeridas": ["3 perguntas curtas que uma criança ou um pai faria"]
+}
+"porcao" é sempre o valor POR PORÇÃO. Se a tabela só tiver 100 g, calcule para a porção indicada. "tabela" segue a ordem impressa, com "sub": true em itens que são parte de outro.
+Se não for tabela nutricional ou estiver ilegível: {"legivel": false, "motivo_ilegivel": "explicação curta"}.`;
+
+const show = (id, on) => { $(id).hidden = !on; };
+
+async function shrink(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+    const k = Math.min(1, 1800 / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', 0.88));
+    const t = document.createElement('canvas'), tk = 240 / Math.max(c.width, c.height);
+    t.width = Math.round(c.width * tk); t.height = Math.round(c.height * tk);
+    t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+    return { blob, thumb: t.toDataURL('image/jpeg', 0.7) };
+  } finally { URL.revokeObjectURL(url); }
+}
+function parseJSON(text){ const s = text.indexOf('{'), e = text.lastIndexOf('}'); if (s < 0 || e < s) throw new Error('sem json'); return JSON.parse(text.slice(s, e + 1)); }
+function fail(msg){ show('status', false); show('out', false); $('pname').textContent = 'Ops!'; $('err').textContent = msg; show('err', true); }
+
+async function handle(file){
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) { show('start', false); show('result', true); fail('Esse arquivo não é uma foto.'); return; }
+  show('start', false); show('result', true); show('out', false); show('err', false); show('status', true);
+  $('pname').textContent = 'Investigando…'; $('statusText').textContent = 'Abrindo o pacote…'; window.scrollTo({top: 0});
+  let img; try { img = await shrink(file); } catch { fail('Não consegui abrir essa foto. Tente tirar de novo.'); return; }
+  $('preview').src = img.thumb;
+  $('statusText').textContent = 'Contando os cubinhos de açúcar…';
+  const msgs = ['Procurando o sal escondido…', 'Medindo as colherzinhas de óleo…', 'Quase lá, detetive!']; let mi = 0;
+  const tick = setInterval(() => { $('statusText').textContent = msgs[mi++ % msgs.length]; }, 3500);
+  try {
+    const d = parseJSON(await gemini(PROMPT, img.blob, true));
+    if (!d.legivel) { fail('Não deu pra ler: ' + (d.motivo_ilegivel || 'a foto não parece uma tabela nutricional.') + ' Dica: fotografe só a tabela, com luz boa e sem reflexo.'); return; }
+    current = d; mode = 'porcao'; render(); save(d, img.thumb);
+  } catch (e) {
+    fail(errMsg(e, 'Algo deu errado. Tente outra foto, mais de perto e bem nítida.'));
+    if (e && (e.code === 'no_key' || e.code === 'bad_key') && !FIXO) { show('start', true); $('cfg').open = true; $('cfg').scrollIntoView({behavior: 'smooth'}); }
+  } finally { clearInterval(tick); }
+}
+
+function factor(d){
+  const n = num(d.porcoes_embalagem); if (n) return n;
+  const p = num(d.porcao_g), w = num(d.peso_embalagem_g); if (p && w) return w / p;
+  return null;
+}
+
+function pile(count, sym, cap = 48){
+  if (!count || count < 0.05) return '';
+  const full = Math.floor(count), part = count - full, shown = Math.min(full, cap);
+  let h = '';
+  for (let i = 0; i < shown; i++) h += `<span class="it" style="animation-delay:${Math.min(i * 45, 1500)}ms"><svg><use href="#${sym}"/></svg></span>`;
+  if (full < cap && part >= 0.1) h += `<span class="it" style="width:${Math.max(8, Math.round(part * 46))}px;animation-delay:${Math.min(shown * 45, 1500)}ms"><svg><use href="#${sym}"/></svg></span>`;
+  if (full > cap) h += `<span class="more">+ ${full - cap}</span>`;
+  return h;
+}
+function word(n, one, many){ return Math.round(n * 10) === 10 ? one : many; }
+function meter(value, limit, what){
+  const pct = Math.round(value / limit * 100), w = Math.min(100, pct);
+  const col = pct >= 100 ? 'var(--tom)' : pct >= 50 ? 'var(--sun)' : 'var(--ok)';
+  const txt = pct >= 100 ? `Passa do limite do dia inteiro de ${what}!` : pct >= 50 ? `É ${pct}% do limite de ${what} do dia — mais da metade.` : `É ${pct}% do limite de ${what} do dia.`;
+  return `<div class="meter"><div class="bar"><div class="fill" style="width:${w}%;background:${col}"></div></div><p>${esc(txt)}</p></div>`;
+}
+
+function render(){
+  const d = current; if (!d) return;
+  show('status', false); show('err', false);
+  const f = factor(d), mult = mode === 'pacote' && f ? f : 1;
+  $('mPac').disabled = !f;
+  $('mPor').setAttribute('aria-pressed', mode === 'porcao'); $('mPac').setAttribute('aria-pressed', mode === 'pacote');
+  $('pname').textContent = d.produto || 'Alimento investigado';
+  const p = d.porcao || {}, onde = mode === 'pacote' ? 'no pacote inteiro' : 'em 1 porção' + (d.porcao_texto ? ` (${d.porcao_texto})` : '');
+
+  const added = num(p.acucar_adicionado_g), total = num(p.acucar_total_g);
+  const sugar = (added != null ? added : total), sugarLbl = added != null ? 'de açúcar adicionado' : 'de açúcar';
+  const sodium = num(p.sodio_mg), salt = sodium != null ? sodium * 2.5 / 1000 : null;
+  const fat = num(p.gordura_total_g);
+
+  const cards = [];
+  if (sugar != null) {
+    const g = sugar * mult, c = g / 4;
+    cards.push(`<article class="card"><div class="head"><h2>Açúcar</h2><span class="grams">${fmt(g)} g ${esc(sugarLbl)} ${esc(onde)}</span></div>
+      <div class="count">${fmt(c, 1)}<small>${word(c, 'cubinho de açúcar', 'cubinhos de açúcar')}</small></div>
+      <div class="pile">${c < 0.05 ? '<span class="none">Quase nada de açúcar aqui. Ótimo!</span>' : pile(c, 'cube')}</div>${meter(g, 25, 'açúcar')}
+      ${added == null && total ? '<p class="por">Esta tabela não separa o açúcar adicionado; mostramos o açúcar total (inclui o da fruta e do leite).</p>' : ''}</article>`);
+  }
+  if (salt != null) {
+    const g = salt * mult;
+    cards.push(`<article class="card"><div class="head"><h2>Sal</h2><span class="grams">${fmt(sodium * mult, 0)} mg de sódio ≈ ${fmt(g)} g de sal ${esc(onde)}</span></div>
+      <div class="count">${fmt(g, 1)}<small>${word(g, 'sachê de sal', 'sachês de sal')}</small></div>
+      <div class="pile">${g < 0.05 ? '<span class="none">Quase nada de sal aqui. Muito bem!</span>' : pile(g, 'salt')}</div>${meter(g, 5, 'sal')}</article>`);
+  }
+  if (fat != null) {
+    const g = fat * mult, c = g / 5, sat = num(p.gordura_saturada_g);
+    cards.push(`<article class="card"><div class="head"><h2>Gordura</h2><span class="grams">${fmt(g)} g de gordura ${esc(onde)}${sat != null ? ` · ${fmt(sat * mult)} g saturada` : ''}</span></div>
+      <div class="count">${fmt(c, 1)}<small>${word(c, 'colherzinha de óleo', 'colherzinhas de óleo')}</small></div>
+      <div class="pile">${c < 0.05 ? '<span class="none">Quase sem gordura.</span>' : pile(c, 'oil')}</div></article>`);
+  }
+  $('cards').innerHTML = cards.join('') || '<p class="err">Não encontrei açúcar, sódio nem gordura nessa tabela.</p>';
+
+  const goods = [];
+  if (num(p.fibra_g) >= 2.5) goods.push(`Tem fibras (${fmt(p.fibra_g * mult)} g) — ajudam a barriga a funcionar`);
+  if (num(p.proteina_g) >= 5) goods.push(`Tem proteína (${fmt(p.proteina_g * mult)} g) — ajuda a crescer forte`);
+  $('goods').innerHTML = goods.map(g => `<span class="good">${esc(g)}</span>`).join('');
+
+  const alto = d.alto_em || [];
+  $('lupas').innerHTML = alto.map(a => `<span class="lupa">${LUPA}Alto em ${esc(a)}</span>`).join(''); show('lupas', alto.length > 0);
+  $('kid').textContent = d.frase_crianca || '';
+  $('h100').textContent = d.liquido ? '100 ml' : '100 g';
+  $('por').textContent = 'Porção: ' + (d.porcao_texto || '—') + (f ? ` · cerca de ${fmt(f, 1)} porções no pacote` : '');
+  $('tbl').tBodies[0].innerHTML = (d.tabela || []).map(n => `<tr class="${n.sub ? 'sub' : ''}"><td>${esc(n.nome)}</td><td>${esc(n.por_100 ?? '—')}</td><td>${esc(n.por_porcao ?? '—')}</td><td>${esc(n.vd ?? '')}</td></tr>`).join('');
+  $('chips').innerHTML = (d.perguntas_sugeridas || []).slice(0, 3).map(q => `<button type="button" class="chip">${esc(q)}</button>`).join('');
+  show('out', true);
+}
+
+async function ask(q){
+  q = (q || '').trim(); if (!q || !current) return;
+  $('askBtn').disabled = true; $('ans').textContent = 'Investigando…';
+  const ctx = JSON.stringify({produto: current.produto, porcao: current.porcao_texto, por_porcao: current.porcao, porcoes: current.porcoes_embalagem, alto_em: current.alto_em});
+  try {
+    $('ans').textContent = await gemini(`Dados de um alimento lidos do rótulo:\n${ctx}\n\nPergunta (feita por uma criança ou pelo pai/mãe junto com ela): "${q}"\n\nResponda em português do Brasil, em até 4 frases curtas e simples que uma criança entenda, gentis e sem assustar. Use comparações concretas (cubinhos de açúcar de 4 g, sachês de sal de 1 g). Use a ideia de "comida de todo dia" e "comida de vez em quando". Nunca fale de peso corporal, engordar, dieta ou culpa. Se for dúvida de saúde específica, sugira perguntar ao pediatra. Texto simples, sem markdown.`, null, false);
+  } catch (e) { $('ans').textContent = errMsg(e, 'Não consegui responder agora. Tente de novo.'); }
+  finally { $('askBtn').disabled = false; }
+}
+
+const KEY = 'detetive-rotulo-hist';
+function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }
+function save(d, thumb){ try { const h = load(); h.unshift({d, thumb}); localStorage.setItem(KEY, JSON.stringify(h.slice(0, 8))); } catch {} renderHist(); }
+function renderHist(){ const h = load(); show('hist', h.length > 0); $('histList').innerHTML = h.map((x, i) => `<button type="button" data-i="${i}">${esc(x.d.produto || 'Alimento ' + (i + 1))}</button>`).join(''); }
+
+$('file').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
+$('file2').addEventListener('change', e => { handle(e.target.files[0]); e.target.value = ''; });
+const drop = $('drop');
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+['dragleave', 'drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+drop.addEventListener('drop', e => { e.preventDefault(); handle(e.dataTransfer.files[0]); });
+document.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) handle(f); });
+$('mPor').addEventListener('click', () => { mode = 'porcao'; render(); });
+$('mPac').addEventListener('click', () => { mode = 'pacote'; render(); });
+$('askForm').addEventListener('submit', e => { e.preventDefault(); ask($('q').value); });
+$('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) { $('q').value = b.textContent; ask(b.textContent); } });
+$('histList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const x = load()[+b.dataset.i]; if (!x) return;
+  current = x.d; mode = 'porcao'; show('start', false); show('result', true); $('preview').src = x.thumb; render();
+});
+$('modelIn').innerHTML = MODELS.map(m => `<option value="${m}">${m}</option>`).join('');
+$('modelIn').value = store.get(K_MODEL) || MODELS[0];
+if (store.get(K_KEY)) $('keyIn').placeholder = 'Chave salva ✓ (cole outra para trocar)';
+$('cfgForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const k = $('keyIn').value.trim();
+  if (k) store.set(K_KEY, k);
+  store.set(K_MODEL, $('modelIn').value);
+  $('keyIn').value = '';
+  if (store.get(K_KEY)) { $('keyIn').placeholder = 'Chave salva ✓ (cole outra para trocar)'; $('cfgMsg').textContent = 'Pronto! Agora é só fotografar a tabela.'; }
+  else $('cfgMsg').textContent = 'Cole a chave antes de salvar.';
+});
+$('keyDel').addEventListener('click', () => { store.set(K_KEY, ''); $('keyIn').placeholder = 'Cole a chave aqui (começa com AIza…)'; $('cfgMsg').textContent = 'Chave apagada deste aparelho.'; });
+needKey();
+renderHist();
+}
+</script>
+</body>
+</html>
