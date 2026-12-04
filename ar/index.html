@@ -6,12 +6,13 @@
 <title>Detetive do Rótulo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
-<!-- OCR 100% no navegador (sem API de IA). Os dados do português são baixados uma vez e ficam no cache. -->
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+<!-- Leitura principal: Gemini (pelo mesmo Worker da versão clássica). Reserva sem internet/limite: Tesseract.js no aparelho. -->
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js" defer></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
 /* VOICE: brincalhão e acolhedor, para mostrar a uma criança — nunca assustador
-   IDEA: apontar a câmera para a tabela e ver, ao lado dela, três potinhos 3D enchendo com o açúcar, o sal e o óleo escondidos
-   COLOUR and TYPE: céu claro, tinta azul-escura, amarelo-sol de apoio, vermelho-tomate só no sal; Baloo 2 + Nunito */
+   IDEA: "foto mágica": a criança fotografa a tabela e, ao lado dela, caem do céu e se empilham os cubinhos de açúcar, os sachês de sal e as gotas de óleo
+   COLOUR and TYPE: arco-íris alegre; açúcar rosa, sal azul, óleo laranja; Baloo 2 + Nunito */
 :root{color-scheme:light dark;--bg:light-dark(#e3f4ff,#0f1d2e);--card:light-dark(#ffffff,#18293f);--ink:light-dark(#18284a,#eef4ff);--mute:light-dark(#4f5f7f,#a8b8d4);--line:light-dark(#18284a,#cfdcf2);--sun:#ffcc2e;--tom:#ff5a4e;--ok:light-dark(#1f8a4c,#6fd99a);--slot:light-dark(#c9def0,#2b4262);
   --pink:#ff5fae;--sky:#2fa8ff;--grape:#8b5cf6;--mint:#22c993;--orange:#ff8a2a;
   --pinkbg:light-dark(#ffe6f3,#3a1d33);--skybg:light-dark(#e2f3ff,#16304a);--orangebg:light-dark(#fff1dc,#3a2a14);--grapebg:light-dark(#f0e9ff,#271c45);--mintbg:light-dark(#dcfbef,#123a2e)}
@@ -26,34 +27,42 @@ h1 .r:nth-child(5n+1){color:var(--pink)}h1 .r:nth-child(5n+2){color:var(--orange
 .beta{display:inline-block;background:var(--grape);color:#fff;font:800 13px Nunito,sans-serif;padding:3px 10px;border-radius:12px;vertical-align:middle;margin-left:8px;transform:rotate(-4deg)}
 h2{font:800 24px/1.15 "Baloo 2",sans-serif;margin:0}
 .sub{color:var(--mute);margin:0 0 18px;max-width:60ch}
-.btn{font:800 17px/1 Nunito,sans-serif;min-height:48px;padding:0 20px;border:3px solid var(--line);border-radius:24px;background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;overflow:hidden}
-.btn.sun{background:var(--sun);color:#18284a;border-color:#18284a}
-.btn.ghost{background:var(--card);color:var(--ink)}
+.btn{font:800 17px/1 Nunito,sans-serif;min-height:48px;padding:0 20px;border:3px solid #18284a;border-radius:24px;background:var(--ink);color:var(--bg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;position:relative;overflow:hidden;box-shadow:0 4px 0 #18284a}
+.btn.sun{background:var(--sun);color:#18284a}
+.btn.mint{background:var(--mint);color:#fff}
+.btn.round{width:52px;padding:0;background:#fff;color:#18284a}
 .btn:focus-visible,input:focus-visible,.seg button:focus-visible,summary:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .btn[disabled]{opacity:.5;cursor:wait}
 .btn input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:16px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 
-/* ===== Palco de Realidade Aumentada ===== */
-.stage{position:relative;height:min(78vh,640px);min-height:420px;border-radius:28px;overflow:hidden;border:5px solid var(--line);box-shadow:8px 8px 0 var(--grape);touch-action:manipulation;
+/* ===== Palco ===== */
+.stage{position:relative;height:min(80vh,660px);min-height:440px;border-radius:28px;overflow:hidden;border:5px solid var(--line);box-shadow:8px 8px 0 var(--grape);touch-action:pan-y;user-select:none;-webkit-user-select:none;
   background:radial-gradient(circle at 20% 25%,rgba(255,255,255,.5) 0 3px,transparent 4px) 0 0/90px 90px,radial-gradient(circle at 70% 60%,rgba(255,230,120,.6) 0 2px,transparent 3px) 0 0/70px 70px,linear-gradient(160deg,#7b5cff 0%,#3aa0ff 45%,#ff6fb5 100%)}
 .stage video,.stage .still{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shade{position:absolute;left:0;right:0;bottom:0;height:62%;background:linear-gradient(transparent,rgba(30,20,70,.72) 35%);pointer-events:none}
 .stage canvas#ar{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.guide{position:absolute;left:8%;right:8%;top:5%;height:47%;border:3px dashed rgba(255,255,255,.85);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.12);pointer-events:none}
-.guide span{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#fff;font:800 14px Nunito,sans-serif;padding:4px 12px;border-radius:12px;white-space:nowrap}
+.guide{position:absolute;left:7%;right:7%;top:5%;height:50%;border:4px dashed #fff;border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.18);pointer-events:none}
+.guide span,.found span{position:absolute;top:-2px;left:50%;transform:translate(-50%,-50%);background:var(--grape);color:#fff;font:800 15px Nunito,sans-serif;padding:4px 14px;border-radius:14px;white-space:nowrap;border:2px solid #fff}
+.found{position:absolute;border:4px solid var(--sun);border-radius:14px;box-shadow:0 0 0 3px #18284a,0 0 24px var(--sun);pointer-events:none;animation:glow 1.4s ease-in-out infinite}
+.found span{background:var(--sun);color:#18284a;border-color:#18284a}
+@keyframes glow{50%{box-shadow:0 0 0 3px #18284a,0 0 6px var(--sun)}}
+.scan{position:absolute;left:0;right:0;height:5px;background:linear-gradient(90deg,transparent,var(--sun),#fff,var(--sun),transparent);box-shadow:0 0 18px 6px rgba(255,204,46,.7);animation:scan 1.6s ease-in-out infinite alternate;pointer-events:none}
+@keyframes scan{from{top:4%}to{top:94%}}
 .empty{position:absolute;left:0;right:0;top:0;padding:22px 18px;display:grid;justify-items:center;text-align:center;gap:12px;color:#fff}
-.empty .big{font:800 26px/1.1 "Baloo 2",sans-serif;text-shadow:0 2px 6px rgba(0,0,0,.4)}
-.empty small{opacity:.9;font-weight:700;max-width:40ch}
-.bar{position:absolute;left:0;right:0;bottom:0;padding:12px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;background:linear-gradient(transparent,rgba(0,0,0,.55))}
-.stage .btn.ghost{background:var(--mint);color:#fff;border-color:#18284a}.stage .btn.sun{box-shadow:0 4px 0 #18284a}
-.bar .btn.sun{min-height:56px;font-size:19px;padding:0 26px}
-.ocr{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(88%,380px);background:var(--card);color:var(--ink);border:3px solid var(--line);border-radius:22px;padding:16px 18px;display:grid;gap:10px;font-weight:800;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.empty .big{font:800 28px/1.1 "Baloo 2",sans-serif;text-shadow:0 2px 6px rgba(0,0,0,.4)}
+.empty small{opacity:.95;font-weight:700;max-width:40ch}
+.bar{position:absolute;left:0;right:0;bottom:0;padding:12px;display:flex;gap:10px;justify-content:center;align-items:center;flex-wrap:wrap;background:linear-gradient(transparent,rgba(0,0,0,.5))}
+.bar{flex-wrap:nowrap}.bar .btn.sun{min-height:54px;font-size:18px;padding:0 18px;white-space:nowrap}.bar .btn.mint,.bar .btn.round{width:50px;min-width:50px;padding:0}
+.ocr{position:absolute;left:50%;bottom:86px;transform:translateX(-50%);width:min(90%,380px);background:var(--card);color:var(--ink);border:3px solid #18284a;border-radius:22px;padding:14px 16px;display:grid;gap:10px;font-weight:800;box-shadow:5px 5px 0 var(--grape)}
 .ocr .line{display:flex;gap:12px;align-items:center}
 .spin{width:40px;height:40px;flex:none;animation:b 1s ease-in-out infinite}
 @keyframes b{50%{transform:translateY(-8px) rotate(8deg)}}
 .prog{height:14px;border-radius:7px;background:var(--slot);overflow:hidden}
-.prog div{height:100%;width:0;background:var(--sun);transition:width .3s}
-.nogl{position:absolute;left:12px;right:12px;bottom:84px;background:rgba(0,0,0,.6);color:#fff;padding:10px 14px;border-radius:14px;font-weight:700;font-size:15px}
+.prog div{height:100%;width:0;background:linear-gradient(90deg,var(--pink),var(--sun),var(--mint));transition:width .3s}
+.toast{position:absolute;left:50%;top:14px;transform:translateX(-50%);background:var(--card);color:var(--ink);border:3px solid #18284a;border-radius:18px;padding:8px 14px;font-weight:800;font-size:15px;max-width:92%;text-align:center;box-shadow:4px 4px 0 var(--pink)}
+.hint{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.45);color:#fff;font-weight:800;font-size:13px;padding:4px 10px;border-radius:12px;pointer-events:none}
+.nogl{position:absolute;left:12px;right:12px;bottom:86px;background:rgba(0,0,0,.6);color:#fff;padding:10px 14px;border-radius:14px;font-weight:700;font-size:15px}
 
 /* ===== Campos manuais ===== */
 .manual{margin-top:22px;background:var(--card);border:4px solid var(--grape);border-radius:24px;padding:16px clamp(14px,3vw,24px);box-shadow:6px 6px 0 var(--grape)}
@@ -69,10 +78,11 @@ h2{font:800 24px/1.15 "Baloo 2",sans-serif;margin:0}
 .err{background:var(--card);border:3px solid var(--tom);padding:14px 18px;border-radius:22px;font-weight:700;margin-top:18px}
 .seg{display:inline-flex;flex-wrap:wrap;background:var(--card);border:3px solid var(--line);border-radius:26px;padding:3px;gap:3px}
 .seg button{font:800 16px Nunito,sans-serif;min-height:44px;padding:0 16px;border:0;border-radius:22px;background:transparent;color:var(--ink);cursor:pointer}
-.seg button[aria-pressed=true]{background:var(--sun);color:#18284a}
+.seg button[aria-pressed=true]{background:var(--grape);color:#fff}
 .seg button[disabled]{opacity:.4;cursor:not-allowed}
 .out{margin-top:22px}
 .outhead{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+#pname{color:var(--grape);font-size:clamp(26px,5vw,36px)}
 .kid{font:800 20px/1.45 Nunito,sans-serif;background:linear-gradient(120deg,#ffe066,#ffb347);color:#18284a;border:3px solid #18284a;border-radius:22px;padding:16px 20px;margin:0 0 18px;max-width:62ch;box-shadow:5px 5px 0 var(--orange)}
 .summary{background:var(--mintbg);border:3px dashed var(--mint);border-radius:22px;padding:12px 18px;margin:0 0 18px;font-weight:700}
 .summary ul{margin:6px 0 0;padding-left:20px}
@@ -81,19 +91,10 @@ h2{font:800 24px/1.15 "Baloo 2",sans-serif;margin:0}
 .card.sug{--c:var(--pink);--cb:var(--pinkbg)}.card.sod{--c:var(--sky);--cb:var(--skybg)}.card.fat{--c:var(--orange);--cb:var(--orangebg)}
 .card h2,.card .count{color:var(--c)}
 .card .count{-webkit-text-stroke:1px light-dark(#18284a,transparent)}
-#pname{color:var(--grape)}
-.seg button[aria-pressed=true]{background:var(--grape);color:#fff}
 .head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 16px;margin-bottom:10px}
 .count{font:800 clamp(34px,7vw,54px)/1 "Baloo 2",sans-serif}
 .count small{font:800 19px Nunito,sans-serif;margin-left:6px}
 .grams{color:var(--mute);font-weight:700}
-.pile{display:flex;flex-wrap:wrap;gap:6px;min-height:52px;align-items:flex-end;padding:6px 0 4px}
-.pile .it{width:42px;height:42px;flex:none;overflow:hidden;position:relative;animation:pop .35s both cubic-bezier(.3,1.6,.6,1)}
-.pile .it svg{width:42px;height:42px;display:block}
-.pile .more{font:800 22px "Baloo 2",sans-serif;align-self:center;padding-left:6px}
-@keyframes pop{from{transform:translateY(-30px) scale(.4);opacity:0}}
-@media(prefers-reduced-motion:reduce){.pile .it,.spin{animation:none}}
-.none{font-weight:700;color:var(--ok)}
 .meter{margin-top:12px}
 .meter .track{height:22px;border-radius:11px;background:var(--slot);overflow:hidden}
 .meter .fill{height:100%;border-radius:11px;transition:width .6s}
@@ -101,67 +102,73 @@ h2{font:800 24px/1.15 "Baloo 2",sans-serif;margin:0}
 .lupas{display:flex;flex-wrap:wrap;gap:10px;margin:0 0 18px}
 .lupa{display:flex;align-items:center;gap:8px;background:#111;color:#fff;border:2px solid #fff;outline:2px solid #111;padding:8px 12px;font:800 14px/1.1 Nunito,sans-serif;text-transform:uppercase;border-radius:4px}
 .lupa svg{width:20px;height:20px;flex:none}
-details{margin-top:20px;background:var(--card);border-radius:22px;border:3px solid var(--line);padding:4px 18px}
+details{margin-top:20px;background:var(--card);border-radius:22px;border:3px solid var(--sky);padding:4px 18px}
 summary{font:800 18px Nunito,sans-serif;min-height:48px;display:flex;align-items:center;cursor:pointer}
 pre.raw{white-space:pre-wrap;font:14px/1.4 ui-monospace,Consolas,monospace;max-height:320px;overflow:auto;background:var(--bg);padding:12px;border-radius:12px}
 .por{color:var(--mute);font-size:15px;margin:4px 0 0}
-.hist{margin-top:24px}.hist h2{margin-bottom:10px;font-size:22px}
-.hist button{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);cursor:pointer}
+.hist{margin-top:24px}.hist h2{margin-bottom:10px;font-size:22px;color:var(--pink)}
+.hist button{font:700 15px Nunito,sans-serif;min-height:44px;padding:0 14px;border:3px solid var(--line);border-radius:22px;background:var(--card);color:var(--ink);cursor:pointer;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hist button:nth-child(3n+1){border-color:var(--pink)}.hist button:nth-child(3n+2){border-color:var(--sky)}.hist button:nth-child(3n+3){border-color:var(--orange)}
 .foot{color:var(--mute);font-size:13px;margin-top:24px;max-width:72ch}
+@media(prefers-reduced-motion:reduce){.spin,.scan,.found{animation:none}}
 [hidden]{display:none!important}
 </style>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="cube" viewBox="0 0 46 46"><path d="M23 6 40 15 23 24 6 15Z" fill="#fff"/><path d="M6 15 23 24V42L6 33Z" fill="#eef1f6"/><path d="M40 15 23 24V42L40 33Z" fill="#c9d2e0"/><path d="M23 6 40 15V33L23 42 6 33V15Z" fill="none" stroke="#18284a" stroke-width="2" stroke-linejoin="round"/><circle cx="15" cy="15" r="1.3" fill="#c9d2e0"/><circle cx="25" cy="13" r="1.3" fill="#c9d2e0"/><circle cx="13" cy="28" r="1.2" fill="#c9d2e0"/></symbol>
-  <symbol id="salt" viewBox="0 0 46 46"><rect x="8" y="5" width="30" height="37" rx="3" fill="#fff" stroke="#18284a" stroke-width="2"/><path d="M8 9h30M8 38h30" stroke="#18284a" stroke-width="1.5" stroke-dasharray="2 2"/><rect x="8" y="14" width="30" height="16" fill="#ff5a4e"/><text x="23" y="26.5" text-anchor="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="10" fill="#fff">SAL</text></symbol>
-  <symbol id="oil" viewBox="0 0 46 46"><ellipse cx="17" cy="27" rx="12" ry="9" fill="#ffe27a" stroke="#18284a" stroke-width="2"/><ellipse cx="14" cy="24" rx="5" ry="2.6" fill="#fff6c8"/><path d="M28 24 43 12" stroke="#18284a" stroke-width="4" stroke-linecap="round"/><path d="M17 6c3 4 5 6 5 8.5a5 5 0 0 1-10 0C12 12 14 10 17 6Z" fill="#ffcc2e" stroke="#18284a" stroke-width="1.6"/></symbol>
+  <symbol id="cube" viewBox="0 0 46 46"><path d="M23 6 40 15 23 24 6 15Z" fill="#fff"/><path d="M6 15 23 24V42L6 33Z" fill="#eef1f6"/><path d="M40 15 23 24V42L40 33Z" fill="#c9d2e0"/><path d="M23 6 40 15V33L23 42 6 33V15Z" fill="none" stroke="#18284a" stroke-width="2" stroke-linejoin="round"/></symbol>
 </svg>
 
 <main class="band">
   <a class="back" href="../">← Versão clássica</a>
   <h1 aria-label="Detetive do Rótulo"><span aria-hidden="true"><span class="w"><span class="r">D</span><span class="r">e</span><span class="r">t</span><span class="r">e</span><span class="r">t</span><span class="r">i</span><span class="r">v</span><span class="r">e</span></span> <span class="w"><span class="r">d</span><span class="r">o</span></span> <span class="w"><span class="r">R</span><span class="r">ó</span><span class="r">t</span><span class="r">u</span><span class="r">l</span><span class="r">o</span></span></span> <span class="beta">3D beta</span></h1>
-  <p class="sub">Aponte a câmera para a tabela nutricional e veja, ao lado dela, três potinhos 3D enchendo com o açúcar, o sal e o óleo que estão escondidos dentro do alimento.</p>
+  <p class="sub">Aponte a câmera para a tabela nutricional e toque em <b>Investigar</b>: o detetive acha a tabela e, do lado dela, empilha os cubinhos de açúcar, os sachês de sal e as gotas de óleo escondidos no alimento.</p>
 
-  <section class="stage" id="stage" aria-label="Câmera com realidade aumentada">
+  <section class="stage" id="stage" aria-label="Foto mágica com realidade aumentada">
     <video id="video" playsinline muted autoplay hidden></video>
     <img class="still" id="still" alt="Foto da tabela" hidden>
+    <div class="shade" id="shade" hidden></div>
     <div class="guide" id="guide" hidden><span>Encaixe a tabela aqui</span></div>
+    <div class="found" id="found" hidden><span>Achei a tabela! 🔍</span></div>
+    <div class="scan" id="scan" hidden></div>
     <canvas id="ar" aria-hidden="true"></canvas>
+    <span class="hint" id="hint" hidden>↔ arraste para girar</span>
 
     <div class="empty" id="empty">
-      <span class="big">Vamos investigar?</span>
+      <span class="big">Vamos investigar? 🕵️</span>
       <div class="row" style="justify-content:center">
         <button class="btn sun" type="button" id="camBtn">📷 Abrir câmera</button>
-        <label class="btn ghost">🖼️ Escolher foto<input type="file" id="file" accept="image/*" aria-label="Escolher foto da tabela nutricional"></label>
+        <label class="btn mint">🖼️ Escolher foto<input type="file" id="file" accept="image/*" aria-label="Escolher foto da tabela nutricional"></label>
       </div>
-      <small>Os potinhos já funcionam: use os campos abaixo para testar.</small>
+      <small>Ou digite os valores lá embaixo para ver as pilhas crescendo.</small>
     </div>
 
     <div class="bar" id="bar" hidden>
-      <button class="btn sun" type="button" id="readBtn">🔍 Ler tabela</button>
-      <label class="btn ghost">🖼️ Foto<input type="file" id="file2" accept="image/*" aria-label="Escolher outra foto"></label>
-      <button class="btn ghost" type="button" id="closeBtn">✕</button>
+      <button class="btn sun" type="button" id="goBtn">🔍 Investigar</button>
+      <label class="btn mint">🖼️<input type="file" id="file2" accept="image/*" aria-label="Escolher outra foto"></label>
+      <button class="btn round" type="button" id="soundBtn" aria-label="Som ligado">🔊</button>
+      <button class="btn round" type="button" id="closeBtn" aria-label="Fechar">✕</button>
     </div>
 
     <div class="ocr" id="status" role="status" hidden>
-      <div class="line"><svg class="spin" viewBox="0 0 46 46" aria-hidden="true"><use href="#cube"/></svg><span id="statusText">Lendo a tabela…</span></div>
+      <div class="line"><svg class="spin" viewBox="0 0 46 46" aria-hidden="true"><use href="#cube"/></svg><span id="statusText">Procurando a tabela…</span></div>
       <div class="prog"><div id="progBar"></div></div>
     </div>
-    <p class="nogl" id="nogl" hidden>Este aparelho não conseguiu desenhar os potinhos 3D. Os resultados continuam aparecendo abaixo.</p>
+    <p class="toast" id="toast" role="status" hidden></p>
+    <p class="nogl" id="nogl" hidden>Este aparelho não conseguiu desenhar as pilhas 3D. Os resultados continuam aparecendo abaixo.</p>
   </section>
+
+  <div class="err" id="err" hidden></div>
 
   <section class="manual" aria-labelledby="manH">
     <h2 id="manH">Ajustar à mão</h2>
-    <p id="manHint">Digite ou corrija os valores (por exemplo, se a embalagem tiver reflexo ou estiver curvada). Os potinhos mudam na hora.</p>
+    <p id="manHint">Digite ou corrija os valores (por exemplo, se a embalagem tiver reflexo ou estiver curvada). As pilhas mudam na hora.</p>
     <div class="fields">
       <label class="sug">🍬 Açúcar<input id="inSug" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0"><span class="u">gramas (g)</span></label>
       <label class="sod">🧂 Sódio<input id="inSod" type="number" inputmode="decimal" min="0" step="1" placeholder="0"><span class="u">miligramas (mg) · sal ≈ sódio × 2,5</span></label>
       <label class="fat">🫒 Gorduras totais<input id="inFat" type="number" inputmode="decimal" min="0" step="0.1" placeholder="0"><span class="u">gramas (g)</span></label>
     </div>
   </section>
-
-  <div class="err" id="err" hidden></div>
 
   <section class="out" id="out" hidden>
     <div class="outhead">
@@ -177,7 +184,7 @@ pre.raw{white-space:pre-wrap;font:14px/1.4 ui-monospace,Consolas,monospace;max-h
     <div class="summary" id="summary"></div>
     <div class="cards" id="cards"></div>
     <details>
-      <summary>Ver o texto que o detetive leu</summary>
+      <summary>Ver o que o detetive leu</summary>
       <p class="por" id="por"></p>
       <pre class="raw" id="raw"></pre>
     </details>
@@ -185,21 +192,99 @@ pre.raw{white-space:pre-wrap;font:14px/1.4 ui-monospace,Consolas,monospace;max-h
 
   <div class="hist" id="hist" hidden><h2>Já investigados</h2><div class="row" id="histList"></div></div>
 
-  <p class="foot">Como contamos: 1 cubinho de açúcar ≈ 4 g · 1 sachê de sal ≈ 1 g de sal (sal = sódio × 2,5) · 1 colherzinha de óleo ≈ 5 g de gordura. Potinhos cheios: 50 g de açúcar, 2.000 mg de sódio (5 g de sal, o limite da OMS para adultos) e 50 g de gorduras. A leitura é feita no próprio aparelho, sem enviar a foto para nenhum servidor e sem custo, e pode errar em fotos tremidas, com reflexo ou embalagem curvada: confira na embalagem e corrija nos campos acima. Não substitui orientação de pediatra ou nutricionista.</p>
+  <p class="foot">Como contamos: 1 cubinho de açúcar = 4 g · 1 sachê de sal = 1 g de sal (sal = sódio × 2,5) · 1 gota de óleo = 1 colherzinha = 5 g de gordura. A linha vermelha nas pilhas é o limite do dia: 25 g de açúcar (cerca de 6 cubinhos) e 5 g de sal, o limite da OMS para adultos — para crianças, o ideal é menos ainda. A leitura é feita pela IA do Google Gemini (no plano gratuito, o Google pode usar as fotos enviadas para melhorar seus produtos); sem internet ou sem limite, o próprio aparelho lê a tabela, com menos precisão. Pode errar em fotos tremidas: confira na embalagem e corrija nos campos acima. Não substitui orientação de pediatra ou nutricionista.</p>
 </main>
 
 <script type="module">
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num = v => (typeof v === 'number' && isFinite(v)) ? v : (typeof v === 'string' && v.trim() !== '' && isFinite(+v.replace(',', '.')) ? +v.replace(',', '.') : null);
 const fmt = (v, d = 1) => v == null ? '—' : v.toLocaleString('pt-BR', {maximumFractionDigits: d});
 const show = (id, on) => { $(id).hidden = !on; };
 const LUPA = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M15 15l6 6" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>';
 
-// Referências de "potinho cheio"
-const REF = { acucar: 50, sodio: 2000, gordura: 50 };
+// Quanto vale cada pecinha e o limite do dia
+const UNIT = { acucar: 4, sal: 1, oleo: 5 };           // g por cubinho / sachê de sal / gota de óleo
+const LIMIT = { acucar: 25, sal: 5 };                   // g por dia
 
 // ============================================================================
-// PARSER — extrai Açúcar, Sódio e Gorduras do texto do OCR com Regex
+// LEITURA 1: Gemini, pelo mesmo Cloudflare Worker da versão clássica
+// ============================================================================
+const PROXY_URL = 'https://detetive-do-rotulo.yurikauamelo.workers.dev';
+const MODELS = ['gemini-2.5-flash', 'gemini-3.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite'];
+const K_MODEL = 'detetive-gemini-model';
+const store = { get(k){ try { return localStorage.getItem(k) || ''; } catch { return ''; } }, set(k, v){ try { v ? localStorage.setItem(k, v) : localStorage.removeItem(k); } catch {} } };
+const toB64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = no; r.readAsDataURL(blob); });
+
+async function gemini(prompt, blob){
+  const proxy = PROXY_URL.trim().replace(/\/+$/, '');
+  const parts = [{text: prompt}, {inline_data: {mime_type: 'image/jpeg', data: await toB64(blob)}}];
+  const body = JSON.stringify({contents: [{role: 'user', parts}], generationConfig: {temperature: 0.2, responseMimeType: 'application/json'}});
+  const pref = store.get(K_MODEL) || MODELS[0];
+  const order = [pref, ...MODELS.filter(m => m !== pref)];
+  let last = {code: 'failed'};
+  for (const model of order) {
+    let res;
+    try { res = await fetch(`${proxy}/?model=${encodeURIComponent(model)}`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body}); }
+    catch { throw {code: 'network'}; }
+    let data = {}; try { data = await res.json(); } catch {}
+    const msg = (data.error && data.error.message) || '';
+    if (res.ok) {
+      const text = (data.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('');
+      if (!text) { last = {code: 'blocked'}; continue; }
+      if (model !== pref) store.set(K_MODEL, model);
+      return text;
+    }
+    if (res.status === 401 || res.status === 403 || (res.status === 400 && /api key/i.test(msg))) throw {code: 'bad_key', message: msg};
+    if (res.status === 429 && !/limit: ?0\b/.test(msg)) throw {code: 'rate_limited', message: msg};
+    last = {code: 'failed', message: msg};
+  }
+  throw last;
+}
+
+const PROMPT = `Você está vendo a FOTO de uma embalagem com a tabela nutricional (provavelmente brasileira, padrão ANVISA RDC 429/2020).
+1) Ache a TABELA NUTRICIONAL na foto e devolva a caixa dela em "tabela_box" como [ymin, xmin, ymax, xmax], normalizada de 0 a 1000 (0,0 = canto superior esquerdo).
+2) Leia os valores exatamente como impressos. Não invente: se algo estiver ilegível ou não existir, use null. Números como números JSON (ponto decimal), sem unidade.
+"alto_em": só entre "açúcar adicionado", "gordura saturada", "sódio" — se houver o selo da lupa OU se por 100 g/100 ml passar: sólidos açúcar adicionado ≥ 15 g, gordura saturada ≥ 6 g, sódio ≥ 600 mg; líquidos ≥ 7,5 g, ≥ 3 g, ≥ 300 mg.
+"frase_crianca": 2 frases curtas para uma CRIANÇA de 5 a 10 anos, gentis e divertidas, sem assustar e sem culpa, usando "comida de todo dia" x "comida de vez em quando". Nunca diga que a comida é veneno, ruim ou que engorda.
+Responda APENAS com JSON:
+{"legivel":true,"motivo_ilegivel":null,"tabela_box":[100,150,900,850],"produto":"nome se aparecer, senão null","liquido":false,
+ "porcao_texto":"30 g (2 biscoitos)","porcao_g":30,"porcoes_embalagem":5,"peso_embalagem_g":150,
+ "porcao":{"acucar_total_g":0,"acucar_adicionado_g":0,"sodio_mg":0,"gordura_total_g":0,"gordura_saturada_g":0},
+ "por_100":{"acucar_total_g":0,"acucar_adicionado_g":0,"sodio_mg":0,"gordura_total_g":0,"gordura_saturada_g":0},
+ "alto_em":[],"frase_crianca":"..."}
+"porcao" é sempre POR PORÇÃO; se a tabela só tiver 100 g, calcule para a porção indicada.
+Se não houver tabela nutricional legível: {"legivel":false,"motivo_ilegivel":"explicação curta"}.`;
+
+function parseJSON(text){ const s = text.indexOf('{'), e = text.lastIndexOf('}'); if (s < 0 || e < s) throw new Error('sem json'); return JSON.parse(text.slice(s, e + 1)); }
+
+function fromGemini(d){
+  const P = d.porcao || {}, C = d.por_100 || {};
+  const pick = o => ({ acucar: num(o.acucar_total_g) ?? num(o.acucar_adicionado_g), sodio: num(o.sodio_mg), gordura: num(o.gordura_total_g), adicionado: num(o.acucar_adicionado_g), saturada: num(o.gordura_saturada_g) });
+  const pg = num(d.porcao_g), w = num(d.peso_embalagem_g);
+  let box = null;
+  if (Array.isArray(d.tabela_box) && d.tabela_box.length === 4) {
+    const [y0, x0, y1, x1] = d.tabela_box.map(Number);
+    if ([y0, x0, y1, x1].every(isFinite) && x1 > x0 && y1 > y0) box = { x0: x0 / 1000, y0: y0 / 1000, x1: x1 / 1000, y1: y1 / 1000 };
+  }
+  return complete({
+    porcao: pick(P), cem: pick(C), porcaoG: pg, porcaoTxt: d.porcao_texto || null,
+    porcoes: num(d.porcoes_embalagem) || (pg && w ? w / pg : null), liquido: !!d.liquido,
+    alto: Array.isArray(d.alto_em) ? d.alto_em : [], frase: d.frase_crianca || '', produto: d.produto || '',
+    box, fonte: 'gemini', raw: JSON.stringify(d, null, 2),
+  });
+}
+// Completa uma base a partir da outra quando sabemos o tamanho da porção
+function complete(d){
+  if (d.porcaoG) for (const k of Object.keys(d.porcao)) {
+    if (d.porcao[k] == null && d.cem[k] != null) d.porcao[k] = +(d.cem[k] * d.porcaoG / 100).toFixed(2);
+    if (d.cem[k] == null && d.porcao[k] != null) d.cem[k] = +(d.porcao[k] * 100 / d.porcaoG).toFixed(2);
+  }
+  return d;
+}
+
+// ============================================================================
+// LEITURA 2 (reserva): Tesseract.js no aparelho + Regex
 // ============================================================================
 // PARSER-START
 const norm = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -288,6 +373,13 @@ function parseNutrition(text){
 
   const fill = (o) => {
     const r = { ...o };
+    if (r.cem != null && r.porcao != null && porcaoG) {
+      const near = (v, e) => Math.abs(v - e) <= Math.max(0.2 * e, 0.6);
+      if (!near(r.porcao, r.cem * porcaoG / 100)) {
+        if (near(r.porcao / 10, r.cem * porcaoG / 100)) r.porcao /= 10;
+        else if (near(r.porcao, r.cem / 10 * porcaoG / 100)) r.cem /= 10;
+      }
+    }
     if (r.porcao == null && r.cem != null && porcaoG) r.porcao = +(r.cem * porcaoG / 100).toFixed(2);
     if (r.cem == null && r.porcao != null && porcaoG) r.cem = +(r.porcao * 100 / porcaoG).toFixed(2);
     return r;
@@ -307,177 +399,23 @@ function parseNutrition(text){
   };
 }
 // PARSER-END
-if (typeof window !== 'undefined') window.parseNutrition = parseNutrition;
 
-// ============================================================================
-// REALIDADE AUMENTADA — Three.js sobreposto ao vídeo da câmera
-// ============================================================================
-let ar = null;
-async function initAR(){
-  try {
-    const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-    const canvas = $('ar');
-    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
-    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    renderer.setClearColor(0x000000, 0);
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-    camera.position.set(0, 1.2, 10); camera.lookAt(0, 0, 0);
-
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8899bb, 1.4));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(3, 6, 5); scene.add(sun);
-    const back = new THREE.DirectionalLight(0xffeedd, 0.6); back.position.set(-4, 2, -3); scene.add(back);
-
-    const texture = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 128; draw(c.getContext('2d')); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2); t.colorSpace = THREE.SRGBColorSpace; return t; };
-    const sugarTex = texture(g => { g.fillStyle = '#f7f3ea'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1100; i++) { const v = 170 + Math.random() * 85 | 0; g.fillStyle = `rgb(${v},${v},${v - 8})`; g.fillRect(Math.random() * 128, Math.random() * 128, 2 + Math.random() * 2, 2 + Math.random() * 2); } });
-    const saltTex  = texture(g => { g.fillStyle = '#eef4fb'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 1400; i++) { g.fillStyle = Math.random() < .3 ? '#ffffff' : '#d4dfec'; g.fillRect(Math.random() * 128, Math.random() * 128, 1, 1); } for (let i = 0; i < 60; i++) { g.fillStyle = '#fff'; const x = Math.random() * 128, y = Math.random() * 128; g.fillRect(x - 2, y, 5, 1); g.fillRect(x, y - 2, 1, 5); } });
-
-    const glassMat = new THREE.MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0, clearcoat: 1, side: THREE.DoubleSide, depthWrite: false });
-    const rimMat = new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
-
-    const R = 0.62, H = 2.4, WALL = 0.06;
-    const makeLabel = () => {
-      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
-      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
-      s.scale.set(1.45, 0.72, 1); s.renderOrder = 10;
-      s.userData.draw = (title, value, color, over) => {
-        const g = c.getContext('2d'); g.clearRect(0, 0, 512, 256);
-        g.fillStyle = '#18284a'; g.beginPath(); g.roundRect(26, 32, 476, 214, 44); g.fill();   // sombra
-        g.fillStyle = over ? '#ff3b30' : color;
-        g.beginPath(); g.roundRect(12, 16, 476, 214, 44); g.fill();
-        g.lineWidth = 9; g.strokeStyle = '#ffffff'; g.stroke();
-        g.fillStyle = '#fff'; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(24,40,74,.55)';
-        g.font = '800 64px "Baloo 2", Nunito, sans-serif'; g.strokeText(title, 250, 100);
-        g.font = '800 54px Nunito, sans-serif'; g.strokeText(over ? value + ' !' : value, 250, 186);
-        g.font = '800 64px "Baloo 2", Nunito, sans-serif'; g.fillText(title, 250, 100);
-        g.font = '800 54px Nunito, sans-serif'; g.fillText(over ? value + ' !' : value, 250, 186);
-        t.needsUpdate = true;
-      };
-      return s;
-    };
-
-    function makePot(kind){
-      const g = new THREE.Group();
-      const glass = new THREE.Mesh(new THREE.CylinderGeometry(R, R, H, 48, 1, true), glassMat);
-      glass.position.y = H / 2; glass.renderOrder = 2; g.add(glass);
-      const bottom = new THREE.Mesh(new THREE.CircleGeometry(R, 48), glassMat); bottom.rotation.x = -Math.PI / 2; bottom.position.y = 0.001; g.add(bottom);
-      for (const y of [0, H]) { const ring = new THREE.Mesh(new THREE.TorusGeometry(R, 0.035, 10, 48), rimMat); ring.rotation.x = Math.PI / 2; ring.position.y = y; g.add(ring); }
-      // marcas de 25%, 50%, 75%
-      for (const f of [.25, .5, .75]) { const m = new THREE.Mesh(new THREE.TorusGeometry(R + 0.005, 0.012, 6, 48, Math.PI * 0.7), rimMat); m.rotation.x = Math.PI / 2; m.rotation.z = Math.PI * 0.15; m.position.y = WALL + f * (H - WALL * 2); g.add(m); }
-
-      let mat;
-      if (kind === 'acucar') mat = new THREE.MeshStandardMaterial({ color: 0xffffff, map: sugarTex, roughness: 1, metalness: 0 });
-      else if (kind === 'sal') mat = new THREE.MeshStandardMaterial({ color: 0xf6fbff, map: saltTex, roughness: 0.35, metalness: 0.15, emissive: 0x223344, emissiveIntensity: 0.15 });
-      else mat = new THREE.MeshPhysicalMaterial({ color: 0xe8b21c, transparent: true, opacity: 0.78, roughness: 0.08, transmission: 0, clearcoat: 1, emissive: 0x6a4500, emissiveIntensity: 0.25 });
-      const geo = new THREE.CylinderGeometry(R - WALL, R - WALL, 1, 48); geo.translate(0, 0.5, 0);   // base fixa em y=0
-      const fill = new THREE.Mesh(geo, mat); fill.position.y = WALL; fill.scale.y = 0.0001; fill.renderOrder = 1; g.add(fill);
-
-      if (kind === 'oil') {
-        const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.22, R, 0.55, 40, 1, true), glassMat); neck.position.y = H + 0.275; g.add(neck);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.3, 32), new THREE.MeshStandardMaterial({ color: 0xffcc2e, roughness: .4 })); cap.position.y = H + 0.7; g.add(cap);
-      } else {
-        const lid = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.08, R + 0.08, 0.22, 48), new THREE.MeshStandardMaterial({ color: kind === 'sal' ? 0x2fa8ff : 0xff5fae, roughness: .45 }));
-        lid.position.set(0, H + 0.45, 0); lid.rotation.z = 0.35; lid.position.x = 0.35; g.add(lid);
-      }
-      const label = makeLabel(); label.position.y = H + 1.35; g.add(label);
-      // base colorida (pratinho) embaixo do potinho
-      const tone = kind === 'acucar' ? 0xff5fae : kind === 'sal' ? 0x2fa8ff : 0xff8a2a;
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.22, R + 0.3, 0.16, 48), new THREE.MeshStandardMaterial({ color: tone, roughness: .5 }));
-      plate.position.y = -0.09; g.add(plate);
-      const dots = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: .4 });
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, d = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), dots); d.position.set(Math.cos(a) * (R + 0.2), -0.01, Math.sin(a) * (R + 0.2)); g.add(d); }
-      g.userData = { fill, label, level: 0, target: 0 };
-      scene.add(g);
-      return g;
-    }
-    const pots = { acucar: makePot('acucar'), sal: makePot('sal'), oleo: makePot('oil') };
-    const order = [pots.acucar, pots.sal, pots.oleo];
-
-    function resize(){
-      const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
-      renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
-      const visH = 2 * 10 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), visW = visH * camera.aspect;
-      // Os potinhos ficam na metade de baixo, ao lado/abaixo da tabela enquadrada.
-      const s = Math.min(1, visW * 0.94 / 4.6, visH * 0.46 / (H + 2.2));
-      const gap = 1.55 * s;
-      order.forEach((p, i) => { p.scale.setScalar(s); p.position.set((i - 1) * gap, -visH / 2 + 0.35 * s + 0.4, 0); });
-    }
-    new ResizeObserver(resize).observe(canvas); resize();
-
-    let t0 = performance.now();
-    renderer.setAnimationLoop(() => {
-      const t = (performance.now() - t0) / 1000;
-      order.forEach((p, i) => {
-        const u = p.userData;
-        u.level += (u.target - u.level) * 0.08;
-        u.fill.scale.y = Math.max(0.0001, u.level * (H - WALL * 2)); u.fill.visible = u.level > 0.004;
-        p.rotation.y = Math.sin(t * 0.8 + i) * 0.18;
-      });
-      renderer.render(scene, camera);
-    });
-
-    ar = {
-      set(vals){
-        const conf = [
-          [pots.acucar, 'Açúcar', vals.acucar, REF.acucar, v => fmt(v) + ' g', '#ff5fae'],
-          [pots.sal, 'Sal', vals.sodio, REF.sodio, v => fmt(v * 0.0025, 2) + ' g', '#2fa8ff'],
-          [pots.oleo, 'Óleo', vals.gordura, REF.gordura, v => fmt(v) + ' g', '#ff8a2a'],
-        ];
-        for (const [p, title, v, ref, f, color] of conf) {
-          const has = v != null && isFinite(v);
-          p.userData.target = has ? Math.min(1, Math.max(0, v / ref)) : 0;
-          p.userData.label.userData.draw(title, has ? f(v) : '?', color, has && v > ref);
-        }
-      },
-    };
-    document.fonts?.ready.then(() => ar && ar.set(displayed()));
-  } catch (e) {
-    console.warn('WebGL/Three.js indisponível', e);
-    show('nogl', true);
-  }
-}
-
-// ============================================================================
-// CÂMERA + OCR (Tesseract.js, português)
-// ============================================================================
-let stream = null, worker = null, workerReady = null;
-async function openCamera(){
-  show('err', false);
-  if (!navigator.mediaDevices?.getUserMedia) { showErr('Este navegador não deixa usar a câmera aqui. Abra o site por https:// ou use "Escolher foto".'); return; }
-  try {
-    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-  } catch (e) {
-    showErr(e && e.name === 'NotAllowedError' ? 'Precisamos da permissão da câmera. Toque no cadeado da barra de endereço e permita a câmera.' : 'Não consegui abrir a câmera. Tente "Escolher foto".');
-    return;
-  }
-  const v = $('video'); v.srcObject = stream; await v.play().catch(() => {});
-  show('video', true); show('still', false); show('guide', true); show('empty', false); show('bar', true);
-  getWorker();   // começa a baixar o OCR enquanto a pessoa enquadra
-}
-function closeCamera(){
-  stream?.getTracks().forEach(t => t.stop()); stream = null;
-  show('video', false); show('guide', false); show('bar', false); show('still', false); show('empty', true);
-}
+let worker = null, workerReady = null;
 function getWorker(){
   if (!workerReady) {
     if (!window.Tesseract) return Promise.reject(new Error('sem tesseract'));
-    workerReady = Tesseract.createWorker('por', 1, { logger: m => progress(m) }).then(async w => {
+    workerReady = Tesseract.createWorker('por', 1, { logger: m => ocrProgress(m) }).then(async w => {
       await w.setParameters({ tessedit_pageseg_mode: '6', preserve_interword_spaces: '1' });
       return (worker = w);
     }).catch(e => { workerReady = null; throw e; });
   }
   return workerReady;
 }
-function progress(m){
-  if (!busy) return;
-  const map = { 'loading tesseract core': 'Preparando a lupa…', 'loading language traineddata': 'Aprendendo português (só na 1ª vez)…', 'initializing api': 'Afiando o lápis…', 'recognizing text': 'Lendo a tabela…' };
+function ocrProgress(m){
+  const map = { 'loading tesseract core': 'Preparando a lupa…', 'loading language traineddata': 'Aprendendo português (só na 1ª vez)…', 'initializing api': 'Afiando o lápis…', 'recognizing text': 'Lendo letrinha por letrinha…' };
   if (map[m.status]) $('statusText').textContent = map[m.status];
-  $('progBar').style.width = Math.round((m.progress || 0) * 100) + '%';
+  if (m.status === 'recognizing text') setProg(40 + (m.progress || 0) * 60);
 }
-
-// Prepara a imagem: escala de cinza + contraste, e aumenta se for pequena.
 function prepare(src, w, h){
   const k = Math.min(2, Math.max(1, 1400 / w), 2400 / Math.max(w, h));
   const c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
@@ -490,52 +428,349 @@ function prepare(src, w, h){
   g.putImageData(im, 0, 0);
   return c;
 }
-function thumbOf(src, w, h){ const t = document.createElement('canvas'), k = 200 / Math.max(w, h); t.width = Math.round(w * k); t.height = Math.round(h * k); t.getContext('2d').drawImage(src, 0, 0, t.width, t.height); return t.toDataURL('image/jpeg', 0.7); }
-
-let busy = false;
-async function runOCR(src, w, h){
-  if (busy) return; busy = true;
-  show('err', false); show('status', true); $('readBtn').disabled = true;
-  $('statusText').textContent = 'Preparando a lupa…'; $('progBar').style.width = '0%';
-  try {
-    const img = prepare(src, w, h), thumb = thumbOf(src, w, h);
-    const wk = await getWorker();
-    const { data } = await wk.recognize(img);
-    const d = parseNutrition(data.text);
-    const found = ['acucar', 'sodio', 'gordura'].some(k => d.porcao[k] != null || d.cem[k] != null);
-    if (!found) { showErr('Não achei açúcar, sódio nem gorduras nesse texto. Dica: chegue mais perto, deixe a tabela reta, com luz boa e sem reflexo — ou digite os valores nos campos acima.'); current = { ...emptyData(), raw: data.text }; renderAll(); return; }
-    current = d; mode = d.porcao.acucar != null || d.porcao.sodio != null || d.porcao.gordura != null ? 'porcao' : 'cem';
-    renderAll(); save(d, thumb);
-    $('out').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  } catch (e) {
-    console.error(e);
-    showErr('Não consegui carregar o leitor de texto. Confira a internet na primeira vez (ele é baixado uma vez e depois fica guardado) e tente de novo.');
-  } finally { busy = false; show('status', false); $('readBtn').disabled = false; }
+async function readLocal(canvas){
+  const img = prepare(canvas, canvas.width, canvas.height);
+  const wk = await getWorker();
+  const { data } = await wk.recognize(img);
+  const p = parseNutrition(data.text);
+  // Caixa da tabela: junta as palavras lidas com boa confiança
+  let box = null;
+  const words = (data.words || []).filter(w => w.confidence > 45 && w.text.trim().length > 1);
+  if (words.length >= 4) {
+    const xs0 = words.map(w => w.bbox.x0), ys0 = words.map(w => w.bbox.y0), xs1 = words.map(w => w.bbox.x1), ys1 = words.map(w => w.bbox.y1);
+    box = { x0: Math.min(...xs0) / img.width, y0: Math.min(...ys0) / img.height, x1: Math.max(...xs1) / img.width, y1: Math.max(...ys1) / img.height };
+  }
+  return complete({ ...p, frase: '', produto: '', box, fonte: 'local', raw: data.text });
 }
-function readFrame(){
+
+// ============================================================================
+// REALIDADE AUMENTADA: pilhas 3D (Three.js) ao lado da tabela
+// ============================================================================
+let ar = null;
+async function initAR(){
+  try {
+    const THREE = await import('three');
+    const { RoundedBoxGeometry } = await import('three/addons/geometries/RoundedBoxGeometry.js');
+    const canvas = $('ar');
+    const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    renderer.setClearColor(0x000000, 0);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
+    camera.position.set(0, 0, 10); camera.lookAt(0, 0, 0);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x99aacc, 1.5));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.7); sun.position.set(3, 6, 6); scene.add(sun);
+    const rim = new THREE.DirectionalLight(0xffe0f0, 0.7); rim.position.set(-4, 3, -3); scene.add(rim);
+
+    const tex = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const sugarTex = tex(128, 128, g => { g.fillStyle = '#fffdf8'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 700; i++) { const v = 205 + Math.random() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v - 6})`; g.fillRect(Math.random() * 128, Math.random() * 128, 3, 3); } });
+    const saltTop = tex(256, 192, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#2fa8ff'; g.fillRect(0, h * .3, w, h * .4); g.fillStyle = '#fff'; g.font = '800 64px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SAL', w / 2, h / 2 + 4); g.strokeStyle = '#18284a'; g.lineWidth = 6; g.setLineDash([10, 8]); g.strokeRect(8, 8, w - 16, h - 16); });
+    const saltSide = tex(64, 32, (g, w, h) => { g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); g.fillStyle = '#2fa8ff'; g.fillRect(0, h * .3, w, h * .4); });
+
+    const outline = new THREE.MeshBasicMaterial({ color: 0x18284a, side: THREE.BackSide });
+    const MATS = {
+      acucar: new THREE.MeshStandardMaterial({ map: sugarTex, roughness: .85 }),
+      sal: [saltSide, saltSide, saltTop, saltSide, saltSide, saltSide].map(t => new THREE.MeshStandardMaterial({ map: t, roughness: .5 })),
+      oleo: new THREE.MeshPhysicalMaterial({ color: 0xffb400, roughness: .1, clearcoat: 1, emissive: 0x7a4a00, emissiveIntensity: .35, transparent: true, opacity: .92 }),
+    };
+    const dropPts = []; for (let i = 0; i <= 24; i++) { const t = i / 24 * Math.PI; dropPts.push(new THREE.Vector2(0.27 * Math.sin(t) * Math.sin(t / 2) * 1.3, 0.62 * (1 + Math.cos(t)) / 2)); }
+    const GEO = {
+      acucar: new RoundedBoxGeometry(0.46, 0.46, 0.46, 3, 0.06),
+      sal: new THREE.BoxGeometry(0.62, 0.14, 0.46),
+      oleo: new THREE.LatheGeometry(dropPts.reverse(), 24),
+    };
+    // Como cada pilha arruma as pecinhas: [por camada, altura da camada, posições na camada]
+    const SLOTS = {
+      acucar: { per: 4, h: 0.48, at: i => [[-.24, -.24], [.24, -.24], [-.24, .24], [.24, .24]][i] },
+      sal:    { per: 1, h: 0.15, at: () => [(Math.random() - .5) * .08, (Math.random() - .5) * .08] },
+      oleo:   { per: 4, h: 0.6,  at: i => [[-.22, -.22], [.22, -.22], [-.22, .22], [.22, .22]][i] },
+    };
+    const CAP = { acucar: 64, sal: 24, oleo: 40 };
+    const COLOR = { acucar: '#ff5fae', sal: '#2fa8ff', oleo: '#ff8a2a' };
+    const NAME = { acucar: ['cubinho de açúcar', 'cubinhos de açúcar', '🍬'], sal: ['sachê de sal', 'sachês de sal', '🧂'], oleo: ['gota de óleo', 'gotas de óleo', '💧'] };
+    const heightOf = (k, n) => Math.ceil(Math.min(n, CAP[k]) / SLOTS[k].per) * SLOTS[k].h;
+
+    function label(){
+      const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false }));
+      s.scale.set(1.42, 0.71, 1); s.renderOrder = 10;
+      s.userData.draw = (l1, l2, color, warn) => {
+        const g = c.getContext('2d'); g.clearRect(0, 0, 512, 256);
+        g.fillStyle = '#18284a'; g.beginPath(); g.roundRect(24, 30, 478, 196, 48); g.fill();
+        g.fillStyle = warn ? '#ff3b30' : color; g.beginPath(); g.roundRect(10, 16, 478, 196, 48); g.fill();
+        g.lineWidth = 9; g.strokeStyle = '#fff'; g.stroke();
+        g.textAlign = 'center'; g.lineJoin = 'round'; g.fillStyle = '#fff'; g.strokeStyle = 'rgba(24,40,74,.6)'; g.lineWidth = 10;
+        g.font = '800 92px "Baloo 2", Nunito, sans-serif'; g.strokeText(l1, 249, 112); g.fillText(l1, 249, 112);
+        g.font = '800 40px Nunito, sans-serif'; g.lineWidth = 7; g.strokeText(l2, 249, 178); g.fillText(l2, 249, 178);
+        t.needsUpdate = true;
+      };
+      return s;
+    }
+    function smallLabel(text, color){
+      const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+      g.fillStyle = color; g.beginPath(); g.roundRect(4, 4, 248, 56, 28); g.fill();
+      g.fillStyle = '#fff'; g.font = '800 30px Nunito, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 128, 34);
+      const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthTest: false })); s.scale.set(0.9, 0.225, 1); s.renderOrder = 11; return s;
+    }
+
+    const root = new THREE.Group(); scene.add(root);
+    const tilt = new THREE.Group(); tilt.rotation.x = 0.28; root.add(tilt);
+    const stacks = {};
+    ['acucar', 'sal', 'oleo'].forEach((k, i) => {
+      const g = new THREE.Group(); g.position.x = (i - 1) * 1.45; tilt.add(g);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.75, 0.14, 48), new THREE.MeshStandardMaterial({ color: COLOR[k], roughness: .5 }));
+      plate.position.y = -0.07; g.add(plate);
+      const dotM = new THREE.MeshStandardMaterial({ color: 0xffffff });
+      for (let d = 0; d < 10; d++) { const a = d / 10 * Math.PI * 2, s = new THREE.Mesh(new THREE.SphereGeometry(0.045, 10, 8), dotM); s.position.set(Math.cos(a) * .63, 0.01, Math.sin(a) * .63); g.add(s); }
+      const lab = label(); g.add(lab);
+      let limit = null;
+      if (LIMIT[k]) {
+        limit = new THREE.Group();
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.035, 8, 48), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+        ring.rotation.x = Math.PI / 2; limit.add(ring);
+        const t = smallLabel('limite do dia', '#ff3b30'); t.position.set(0, 0.22, 0.7); limit.add(t);
+        limit.position.y = (LIMIT[k] / UNIT[k]) / SLOTS[k].per * SLOTS[k].h; g.add(limit);
+      }
+      stacks[k] = { g, items: [], label: lab, limit, n: 0, shownH: 0 };
+    });
+
+    // Som de "plim" quando a pecinha cai
+    let actx = null, sound = true;
+    const plim = (k) => {
+      if (!sound) return;
+      try {
+        actx ||= new (window.AudioContext || window.webkitAudioContext)();
+        const o = actx.createOscillator(), v = actx.createGain(), f = { acucar: 880, sal: 660, oleo: 520 }[k] * (0.9 + Math.random() * .2);
+        o.type = 'triangle'; o.frequency.setValueAtTime(f, actx.currentTime); o.frequency.exponentialRampToValueAtTime(f * 1.5, actx.currentTime + .08);
+        v.gain.setValueAtTime(.06, actx.currentTime); v.gain.exponentialRampToValueAtTime(.0001, actx.currentTime + .18);
+        o.connect(v).connect(actx.destination); o.start(); o.stop(actx.currentTime + .2);
+      } catch {}
+    };
+
+    function setCount(k, count, startDelay){
+      const st = stacks[k], S = SLOTS[k];
+      const n = Math.max(0, count || 0), full = Math.floor(n + 1e-6), frac = n - full;
+      const want = Math.min(CAP[k], full + (frac >= 0.15 ? 1 : 0));
+      while (st.items.length > want) { const it = st.items.pop(); st.g.remove(it.m); }
+      let delay = startDelay;
+      for (let i = st.items.length; i < want; i++) {
+        const m = new THREE.Mesh(GEO[k], MATS[k]);
+        const o = new THREE.Mesh(GEO[k], outline); o.scale.setScalar(1.07); m.add(o);
+        const layer = Math.floor(i / S.per), [x, z] = S.at(i % S.per);
+        m.position.set(x, 99, z); m.rotation.y = (Math.random() - .5) * (k === 'sal' ? .7 : .25);
+        const y = layer * S.h + (k === 'oleo' ? 0 : S.h / 2);
+        st.items.push({ m, y, vy: 0, t: delay, landed: false, k }); st.g.add(m);
+        delay += Math.max(0.05, 0.22 - i * 0.006);
+      }
+      // última pecinha menor quando é só um pedaço
+      st.items.forEach((it, i) => { const s = (i === want - 1 && full < want && frac > 0) ? Math.max(.45, frac) : 1; it.m.scale.setScalar(s); });
+      st.n = n;
+      const [one, many, emo] = NAME[k];
+      const shown = Math.round(n * 10) / 10;
+      const extra = full > CAP[k] ? ` (+${full - CAP[k]})` : '';
+      st.label.userData.draw(`${emo} ${fmt(shown, 1)}`, (Math.round(n * 10) === 10 ? one : many) + extra, COLOR[k], LIMIT[k] && n * UNIT[k] > LIMIT[k]);
+      st.targetH = heightOf(k, n);
+      return delay;
+    }
+
+    // ---- Posição: ao lado da tabela (lado com mais espaço) ----
+    let box = null;
+    function layout(){
+      const W = canvas.clientWidth, H = canvas.clientHeight; if (!W || !H) return;
+      renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix();
+      const visH = 2 * 10 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), wpp = visH / H;
+      const maxH = Math.max(...Object.values(stacks).map(s => Math.max(s.targetH || 0, s.limit ? s.limit.position.y : 0)));
+      const needW = 4.35, needH = maxH + 1.8;
+      const fit = r => Math.min(r.w * wpp / needW, r.h * wpp / needH);
+      let regions = [];
+      const b = box && toStage(box);
+      if (b) regions = [
+        { x: b.x1, y: 0, w: W - b.x1, h: H }, { x: 0, y: 0, w: b.x0, h: H },
+        { x: 0, y: b.y1, w: W, h: H - b.y1 }, { x: 0, y: 0, w: W, h: b.y0 },
+      ];
+      else regions = [{ x: 0, y: H * 0.3, w: W, h: H * 0.7 }];
+      const barCut = $("bar").hidden ? 0 : $("bar").offsetHeight; regions.forEach(r => { if (r.y + r.h > H - barCut) r.h = Math.max(10, H - barCut - r.y); });
+      let best = regions[0], bs = fit(best);
+      for (const r of regions) { const s = fit(r); if (s > bs) { best = r; bs = s; } }
+      let shade = false;
+      if (b && bs < 0.42) { best = { x: 0, y: H * 0.38, w: W, h: H * 0.62 - barCut }; bs = fit(best); shade = true; }
+      const s = Math.min(1.25, bs * 0.94);
+      root.scale.setScalar(s);
+      const px = best.x + best.w / 2, py = best.y + best.h - 16;
+      root.position.set((px / W - .5) * visH * camera.aspect, (.5 - py / H) * visH, 0);
+      show('shade', shade && !$('still').hidden);
+    }
+    new ResizeObserver(layout).observe(canvas);
+
+    // Arrastar para girar
+    let spin = 0, drag = null;
+    const stageEl = $('stage');
+    stageEl.addEventListener('pointerdown', e => { if (e.target.closest('button,label,input')) return; drag = { x: e.clientX, s: spin }; });
+    addEventListener('pointermove', e => { if (drag) spin = drag.s + (e.clientX - drag.x) * 0.01; });
+    addEventListener('pointerup', () => { drag = null; });
+
+    let last = performance.now(), clock = 0;
+    renderer.setAnimationLoop(() => {
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now; clock += dt;
+      tilt.rotation.y += ((drag ? spin : spin + Math.sin(clock * .6) * .12) - tilt.rotation.y) * .15;
+      for (const k in stacks) {
+        const st = stacks[k];
+        let top = 0;
+        for (const it of st.items) {
+          if (it.t > 0) { it.t -= dt; it.m.visible = false; continue; }
+          it.m.visible = true;
+          if (!it.landed) {
+            if (it.m.position.y > 50) it.m.position.y = it.y + 4.5;
+            it.vy -= 32 * dt; it.m.position.y += it.vy * dt;
+            if (it.m.position.y <= it.y) {
+              it.m.position.y = it.y;
+              if (it.vy < -3) { if (!it.bounced) plim(k); it.vy = -it.vy * 0.28; it.bounced = true; } else { it.vy = 0; it.landed = true; }
+            }
+          }
+          if (it.landed || it.bounced) top = Math.max(top, it.y + SLOTS[k].h / 2);
+        }
+        st.shownH += (top - st.shownH) * .2;
+        st.label.position.y = Math.max(st.shownH, st.limit ? 0 : 0) + 0.85;
+        if (st.limit) st.limit.children[0].material.color.setHSL(0, 1, .5 + Math.sin(clock * 5) * .08);
+      }
+      renderer.render(scene, camera);
+    });
+
+    ar = {
+      set(vals, animate = true){
+        let d = animate ? 0.1 : 0;
+        const c = { acucar: vals.acucar != null ? vals.acucar / UNIT.acucar : 0, sal: vals.sodio != null ? vals.sodio * 0.0025 / UNIT.sal : 0, oleo: vals.gordura != null ? vals.gordura / UNIT.oleo : 0 };
+        for (const k of ['acucar', 'sal', 'oleo']) d = setCount(k, c[k], d) + 0.15;
+        layout();
+      },
+      clear(){ for (const k in stacks) setCount(k, 0, 0); },
+      setBox(b){ box = b; layout(); },
+      layout,
+      sound(on){ sound = on; },
+    };
+  } catch (e) {
+    console.warn('WebGL/Three.js indisponível', e);
+    show('nogl', true);
+  }
+}
+
+// Converte a caixa (0..1 da imagem) para pixels do palco, com object-fit: cover
+function toStage(b){
+  const st = $('still'), stage = $('ar');
+  const W = stage.clientWidth, H = stage.clientHeight, iw = st.naturalWidth || 1, ih = st.naturalHeight || 1;
+  if (st.hidden || !st.naturalWidth) return null;
+  const s = Math.max(W / iw, H / ih), ox = (W - iw * s) / 2, oy = (H - ih * s) / 2;
+  const r = { x0: ox + b.x0 * iw * s, y0: oy + b.y0 * ih * s, x1: ox + b.x1 * iw * s, y1: oy + b.y1 * ih * s };
+  r.x0 = Math.max(0, r.x0); r.y0 = Math.max(0, r.y0); r.x1 = Math.min(W, r.x1); r.y1 = Math.min(H, r.y1);
+  return r;
+}
+function drawFound(){
+  const r = current.box && toStage(current.box);
+  show('found', !!r);
+  if (r) Object.assign($('found').style, { left: r.x0 + 'px', top: r.y0 + 'px', width: (r.x1 - r.x0) + 'px', height: (r.y1 - r.y0) + 'px' });
+}
+new ResizeObserver(() => drawFound()).observe($('stage'));
+
+// ============================================================================
+// CÂMERA E FLUXO "FOTO MÁGICA"
+// ============================================================================
+let stream = null, busy = false;
+function setView(v){   // 'idle' | 'live' | 'still'
+  show('video', v === 'live'); show('guide', v === 'live'); show('still', v === 'still');
+  show('empty', v === 'idle'); show('bar', v !== 'idle'); show('hint', v === 'still');
+  $('goBtn').textContent = v === 'still' ? '🔄 De novo' : '🔍 Investigar';
+  if (v !== 'still') { show('found', false); show('shade', false); }
+}
+async function openCamera(){
+  show('err', false);
+  if (!navigator.mediaDevices?.getUserMedia) { showErr('Este navegador não deixa usar a câmera aqui. Abra o site por https:// ou use "Escolher foto".'); return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+  } catch (e) {
+    showErr(e && e.name === 'NotAllowedError' ? 'Precisamos da permissão da câmera. Toque no cadeado da barra de endereço e permita a câmera.' : 'Não consegui abrir a câmera. Tente "Escolher foto".');
+    return;
+  }
+  const v = $('video'); v.srcObject = stream; await v.play().catch(() => {});
+  current = emptyData(); ar?.setBox(null); ar?.clear(); setView('live');
+}
+function stopCamera(){ stream?.getTracks().forEach(t => t.stop()); stream = null; }
+function goBtn(){
+  if (busy) return;
+  if (!$('still').hidden) { stream ? (current = emptyData(), ar?.setBox(null), ar?.clear(), setView('live')) : openCamera(); return; }
   const v = $('video'); if (!v.videoWidth) return;
-  runOCR(v, v.videoWidth, v.videoHeight);
+  const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext('2d').drawImage(v, 0, 0);
+  investigate(c);
 }
 async function readFile(file){
   if (!file) return;
   if (file.type && !file.type.startsWith('image/')) { showErr('Esse arquivo não é uma foto.'); return; }
   const url = URL.createObjectURL(file);
   const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; }).catch(() => null);
+  URL.revokeObjectURL(url);
   if (!img) { showErr('Não consegui abrir essa foto.'); return; }
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
-  $('still').src = url; show('still', true); show('video', false); show('guide', false); show('empty', false); show('bar', true);
-  runOCR(img, img.naturalWidth, img.naturalHeight);
+  const k = Math.min(1, 2200 / Math.max(img.naturalWidth, img.naturalHeight));
+  const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  investigate(c);
+}
+function jpeg(canvas, max, q){
+  const k = Math.min(1, max / Math.max(canvas.width, canvas.height));
+  const c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k);
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+function setProg(p){ $('progBar').style.width = Math.max(0, Math.min(100, p)) + '%'; }
+function toast(msg, ms = 4000){ $('toast').textContent = msg; show('toast', true); clearTimeout(toast.t); toast.t = setTimeout(() => show('toast', false), ms); }
+
+async function investigate(canvas){
+  if (busy) return; busy = true;
+  show('err', false); $('goBtn').disabled = true;
+  // congela a imagem na tela
+  const view = jpeg(canvas, 1600, 0.85);
+  $('still').src = view.toDataURL('image/jpeg', 0.85);
+  await $('still').decode().catch(() => {});
+  current = emptyData(); ar?.setBox(null); ar?.clear(); setView('still');
+  show('scan', true); show('status', true); setProg(8);
+  const msgs = ['Procurando a tabela…', 'Contando os cubinhos de açúcar…', 'Procurando o sal escondido…', 'Pingando as gotas de óleo…', 'Quase lá, detetive!']; let mi = 0;
+  $('statusText').textContent = msgs[0];
+  const tick = setInterval(() => { if (current.fonte !== 'local-reading') { $('statusText').textContent = msgs[++mi % msgs.length]; setProg(Math.min(85, 8 + mi * 15)); } }, 2200);
+  let d = null, aviso = '';
+  try {
+    const blob = await new Promise(r => view.toBlob(r, 'image/jpeg', 0.88));
+    const g = parseJSON(await gemini(PROMPT, blob));
+    if (!g.legivel) aviso = 'Não deu pra ler: ' + (g.motivo_ilegivel || 'a foto não parece uma tabela nutricional.') + ' Dica: chegue mais perto, com luz boa e sem reflexo.';
+    else d = fromGemini(g);
+  } catch (e) {
+    console.warn('Gemini falhou, usando leitura no aparelho', e);
+    clearInterval(tick); current.fonte = 'local-reading';
+    $('statusText').textContent = 'Lendo no próprio aparelho…'; setProg(30);
+    try { d = await readLocal(view); }
+    catch (e2) { console.error(e2); aviso = 'Não consegui ler agora. Confira a internet e tente de novo — ou digite os valores nos campos abaixo.'; }
+    if (d) toast(e && e.code === 'rate_limited' ? 'O limite grátis do Gemini acabou por agora — li no próprio aparelho.' : 'Sem conexão com o Gemini — li no próprio aparelho.');
+  } finally {
+    clearInterval(tick); busy = false; $('goBtn').disabled = false; show('scan', false); show('status', false);
+  }
+  const found = d && ['acucar', 'sodio', 'gordura'].some(k => d.porcao[k] != null || d.cem[k] != null);
+  if (!found) { showErr(aviso || 'Não achei açúcar, sódio nem gorduras. Dica: chegue mais perto, deixe a tabela reta, com luz boa e sem reflexo — ou digite os valores nos campos abaixo.'); if (d) { current = d; renderAll(); } return; }
+  current = d; mode = Object.values(d.porcao).some(v => v != null) ? 'porcao' : 'cem';
+  ar?.setBox(d.box); drawFound();
+  renderAll(true);
+  save(d, jpeg(view, 560, 0.6).toDataURL('image/jpeg', 0.6));
 }
 function showErr(msg){ $('err').textContent = msg; show('err', true); }
 
 // ============================================================================
-// ESTADO, RESUMO TEXTUAL E CAMPOS MANUAIS
+// ESTADO, RESUMO E CAMPOS MANUAIS
 // ============================================================================
-const emptyData = () => ({ porcao: { acucar: null, sodio: null, gordura: null, adicionado: null, saturada: null }, cem: { acucar: null, sodio: null, gordura: null, adicionado: null, saturada: null }, porcaoG: null, porcaoTxt: null, porcoes: null, liquido: false, alto: [], raw: '', manual: true });
+const blank = () => ({ acucar: null, sodio: null, gordura: null, adicionado: null, saturada: null });
+const emptyData = () => ({ porcao: blank(), cem: blank(), porcaoG: null, porcaoTxt: null, porcoes: null, liquido: false, alto: [], frase: '', produto: '', box: null, raw: '', fonte: 'manual' });
 let current = emptyData(), mode = 'porcao';
 
-function mult(){ return mode === 'pacote' && current.porcoes ? current.porcoes : 1; }
-function baseKey(){ return mode === 'cem' ? 'cem' : 'porcao'; }
+const mult = () => mode === 'pacote' && current.porcoes ? current.porcoes : 1;
+const baseKey = () => mode === 'cem' ? 'cem' : 'porcao';
 function displayed(){
   const b = current[baseKey()], m = mult(), f = v => v == null ? null : v * m;
   return { acucar: f(b.acucar), sodio: f(b.sodio), gordura: f(b.gordura), adicionado: f(b.adicionado), saturada: f(b.saturada) };
@@ -544,72 +779,52 @@ function syncInputs(){
   const v = displayed(), put = (id, x, d) => { if (document.activeElement !== $(id)) $(id).value = x == null ? '' : +x.toFixed(d); };
   put('inSug', v.acucar, 1); put('inSod', v.sodio, 0); put('inFat', v.gordura, 1);
   const onde = mode === 'cem' ? (current.liquido ? '100 ml' : '100 g') : mode === 'pacote' ? 'o pacote inteiro' : '1 porção';
-  $('manHint').textContent = `Valores para ${onde}. Digite ou corrija (por exemplo, se a embalagem tiver reflexo ou estiver curvada) — os potinhos mudam na hora.`;
+  $('manHint').textContent = `Valores para ${onde}. Digite ou corrija (por exemplo, se a embalagem tiver reflexo ou estiver curvada) — as pilhas mudam na hora.`;
 }
 function onManual(){
   const g = id => { const s = $(id).value.trim(); if (s === '') return null; const n = parseFloat(s.replace(',', '.')); return isFinite(n) && n >= 0 ? n : null; };
-  const b = current[baseKey()], m = mult(), other = current[baseKey() === 'cem' ? 'porcao' : 'cem'], pg = current.porcaoG;
-  const set = (k, v) => {
-    b[k] = v == null ? null : v / m;
-    // mantém a outra base coerente quando sabemos o tamanho da porção
-    if (pg) other[k] = b[k] == null ? null : baseKey() === 'cem' ? b[k] * pg / 100 : b[k] * 100 / pg;
-  };
+  const bk = baseKey(), b = current[bk], m = mult(), other = current[bk === 'cem' ? 'porcao' : 'cem'], pg = current.porcaoG;
+  const set = (k, v) => { b[k] = v == null ? null : v / m; if (pg) other[k] = b[k] == null ? null : bk === 'cem' ? b[k] * pg / 100 : b[k] * 100 / pg; };
   set('acucar', g('inSug')); set('sodio', g('inSod')); set('gordura', g('inFat'));
-  renderAll(false);
+  ar?.set(displayed(), true); renderOut();
 }
 
-function word(n, one, many){ return Math.round(n * 10) === 10 ? one : many; }
-function pile(count, sym, cap = 40){
-  if (!count || count < 0.05) return '';
-  const full = Math.floor(count), part = count - full, shown = Math.min(full, cap);
-  let h = '';
-  for (let i = 0; i < shown; i++) h += `<span class="it" style="animation-delay:${Math.min(i * 45, 1500)}ms"><svg><use href="#${sym}"/></svg></span>`;
-  if (full < cap && part >= 0.1) h += `<span class="it" style="width:${Math.max(8, Math.round(part * 42))}px"><svg><use href="#${sym}"/></svg></span>`;
-  if (full > cap) h += `<span class="more">+ ${full - cap}</span>`;
-  return h;
-}
 function meter(value, limit, what){
   const pct = Math.round(value / limit * 100), w = Math.min(100, pct);
   const col = pct >= 100 ? 'var(--tom)' : pct >= 50 ? 'var(--sun)' : 'var(--ok)';
   const txt = pct >= 100 ? `Passa do limite do dia inteiro de ${what}!` : pct >= 50 ? `É ${pct}% do limite de ${what} do dia — mais da metade.` : `É ${pct}% do limite de ${what} do dia.`;
   return `<div class="meter"><div class="track"><div class="fill" style="width:${w}%;background:${col}"></div></div><p>${esc(txt)}</p></div>`;
 }
-function per100(){
-  const c = current.cem;
-  if (c.acucar != null || c.sodio != null || c.gordura != null) return c;
-  return null;
-}
+const word = (n, one, many) => Math.round(n * 10) === 10 ? one : many;
 function kidPhrase(v, alto){
+  if (current.frase) return current.frase;
   const items = [];
   if (v.acucar != null && v.acucar >= 12) items.push('açúcar');
   if (v.sodio != null && v.sodio >= 600) items.push('sal');
   if (v.gordura != null && v.gordura >= 15) items.push('gordura');
-  if (alto.length || items.length) {
-    const what = items.length ? items.join(' e ') : alto.join(' e ');
-    return `Esse alimento é de "vez em quando": ele guarda bastante ${what} lá dentro. Que tal dividir com alguém ou comer junto com uma fruta?`;
-  }
+  if (alto.length || items.length) return `Esse alimento é de "vez em quando": ele guarda bastante ${items.length ? items.join(' e ') : alto.join(' e ')} lá dentro. Que tal dividir com alguém ou comer junto com uma fruta?`;
   if (v.acucar == null && v.sodio == null && v.gordura == null) return 'Ainda não sabemos o que tem aqui dentro. Fotografe a tabela ou digite os valores nos campos!';
   return 'Pouquinho açúcar, sal e gordura escondidos aqui. Parece uma boa escolha para o dia a dia — continue investigando os rótulos!';
 }
-
 function renderOut(){
   const d = current, v = displayed();
   const segs = document.querySelectorAll('.seg button');
-  const avail = { porcao: true, cem: !!per100() || !!d.porcaoG, pacote: !!d.porcoes };
+  const hasCem = Object.values(d.cem).some(x => x != null);
+  const avail = { porcao: Object.values(d.porcao).some(x => x != null) || d.fonte === 'manual', cem: hasCem, pacote: !!d.porcoes };
   segs.forEach(b => { b.disabled = !avail[b.dataset.m]; b.setAttribute('aria-pressed', b.dataset.m === mode); });
   segs[1].textContent = d.liquido ? '100 ml' : '100 g';
   const onde = mode === 'cem' ? (d.liquido ? 'em 100 ml' : 'em 100 g') : mode === 'pacote' ? 'no pacote inteiro' : 'em 1 porção' + (d.porcaoTxt ? ` (${d.porcaoTxt})` : '');
+  $('pname').textContent = d.produto || (d.fonte === 'manual' ? 'Seus valores' : 'O que encontramos');
 
-  // Resumo textual do que foi lido
   const li = [];
-  li.push(`Açúcares: ${v.acucar != null ? fmt(v.acucar) + ' g' : 'não encontrado'}${v.adicionado != null ? ` (adicionados: ${fmt(v.adicionado)} g)` : ''}`);
+  li.push(`Açúcares: ${v.acucar != null ? fmt(v.acucar) + ' g' : 'não encontrado'}${v.adicionado != null && v.adicionado !== v.acucar ? ` (adicionados: ${fmt(v.adicionado)} g)` : ''}`);
   li.push(`Sódio: ${v.sodio != null ? fmt(v.sodio, 0) + ' mg ≈ ' + fmt(v.sodio * 0.0025, 2) + ' g de sal' : 'não encontrado'}`);
   li.push(`Gorduras totais: ${v.gordura != null ? fmt(v.gordura) + ' g' : 'não encontrado'}${v.saturada != null ? ` (saturadas: ${fmt(v.saturada)} g)` : ''}`);
   if (d.porcaoG) li.push(`Porção: ${fmt(d.porcaoG)} ${d.liquido ? 'ml' : 'g'}${d.porcoes ? ` · ${fmt(d.porcoes)} porções por embalagem` : ''}`);
-  $('summary').innerHTML = `${d.manual && !d.raw ? 'Valores digitados' : 'O detetive leu'} ${esc(onde)}:<ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const quem = d.fonte === 'gemini' ? 'O detetive (Gemini) leu' : d.fonte === 'local' ? 'O detetive leu no aparelho' : 'Valores digitados';
+  $('summary').innerHTML = `${quem} ${esc(onde)}:<ul>${li.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
 
-  // Selos "ALTO EM": lidos na embalagem ou calculados por 100 g (RDC 429)
-  const alto = new Set(d.alto || []), c = per100(), L = d.liquido;
+  const alto = new Set(d.alto || []), c = hasCem ? d.cem : null, L = d.liquido;
   if (c) {
     if (c.adicionado != null && c.adicionado >= (L ? 7.5 : 15)) alto.add('açúcar adicionado');
     if (c.saturada != null && c.saturada >= (L ? 3 : 6)) alto.add('gordura saturada');
@@ -619,58 +834,45 @@ function renderOut(){
   $('kid').textContent = kidPhrase(c || v, [...alto]);
 
   const cards = [];
-  if (v.acucar != null) {
-    const g = v.acucar, n = g / 4;
-    cards.push(`<article class="card sug"><div class="head"><h2>Açúcar</h2><span class="grams">${fmt(g)} g de açúcares ${esc(onde)}</span></div>
-      <div class="count">${fmt(n, 1)}<small>${word(n, 'cubinho de açúcar', 'cubinhos de açúcar')}</small></div>
-      <div class="pile">${n < 0.05 ? '<span class="none">Quase nada de açúcar aqui. Ótimo!</span>' : pile(n, 'cube')}</div>${meter(g, 25, 'açúcar')}</article>`);
-  }
-  if (v.sodio != null) {
-    const g = v.sodio * 0.0025;
-    cards.push(`<article class="card sod"><div class="head"><h2>Sal</h2><span class="grams">${fmt(v.sodio, 0)} mg de sódio ≈ ${fmt(g, 2)} g de sal ${esc(onde)}</span></div>
-      <div class="count">${fmt(g, 1)}<small>${word(g, 'sachê de sal', 'sachês de sal')}</small></div>
-      <div class="pile">${g < 0.05 ? '<span class="none">Quase nada de sal aqui. Muito bem!</span>' : pile(g, 'salt')}</div>${meter(g, 5, 'sal')}</article>`);
-  }
-  if (v.gordura != null) {
-    const g = v.gordura, n = g / 5;
-    cards.push(`<article class="card fat"><div class="head"><h2>Óleo (gorduras)</h2><span class="grams">${fmt(g)} g de gorduras totais ${esc(onde)}</span></div>
-      <div class="count">${fmt(n, 1)}<small>${word(n, 'colherzinha de óleo', 'colherzinhas de óleo')}</small></div>
-      <div class="pile">${n < 0.05 ? '<span class="none">Quase sem gordura.</span>' : pile(n, 'oil')}</div></article>`);
-  }
+  if (v.acucar != null) { const g = v.acucar, n = g / UNIT.acucar;
+    cards.push(`<article class="card sug"><div class="head"><h2>🍬 Açúcar</h2><span class="grams">${fmt(g)} g de açúcares ${esc(onde)}</span></div><div class="count">${fmt(n, 1)}<small>${word(n, 'cubinho de açúcar', 'cubinhos de açúcar')}</small></div>${meter(g, LIMIT.acucar, 'açúcar')}</article>`); }
+  if (v.sodio != null) { const g = v.sodio * 0.0025;
+    cards.push(`<article class="card sod"><div class="head"><h2>🧂 Sal</h2><span class="grams">${fmt(v.sodio, 0)} mg de sódio ≈ ${fmt(g, 2)} g de sal ${esc(onde)}</span></div><div class="count">${fmt(g, 1)}<small>${word(g, 'sachê de sal', 'sachês de sal')}</small></div>${meter(g, LIMIT.sal, 'sal')}</article>`); }
+  if (v.gordura != null) { const g = v.gordura, n = g / UNIT.oleo;
+    cards.push(`<article class="card fat"><div class="head"><h2>💧 Óleo (gorduras)</h2><span class="grams">${fmt(g)} g de gorduras totais ${esc(onde)}</span></div><div class="count">${fmt(n, 1)}<small>${word(n, 'gota de óleo', 'gotas de óleo')}</small></div></article>`); }
   $('cards').innerHTML = cards.join('');
-  $('por').textContent = d.raw ? 'Texto bruto do OCR (Tesseract, português). Se algo saiu errado, corrija nos campos "Ajustar à mão".' : 'Nenhuma foto lida ainda.';
+  $('por').textContent = d.fonte === 'gemini' ? 'Resposta do Gemini:' : d.fonte === 'local' ? 'Texto lido no aparelho (Tesseract). Se algo saiu errado, corrija nos campos "Ajustar à mão".' : 'Nenhuma foto lida ainda.';
   $('raw').textContent = d.raw || '';
   show('out', true);
 }
-function renderAll(inputs = true){
-  if (inputs) syncInputs();
-  ar?.set(displayed());
-  renderOut();
-}
+function renderAll(animate = true){ syncInputs(); ar?.set(displayed(), animate); renderOut(); }
 
 // Histórico local
-const KEY = 'detetive-rotulo-hist-v2';
+const KEY = 'detetive-rotulo-ar-hist';
 function load(){ try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch { return []; } }
 function save(d, thumb){
-  try {
-    const h = load(), when = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    h.unshift({ d, thumb, when }); localStorage.setItem(KEY, JSON.stringify(h.slice(0, 8)));
-  } catch {}
+  const when = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const item = { d: { ...d, raw: d.raw.slice(0, 4000) }, thumb, when };
+  try { const h = load(); h.unshift(item); localStorage.setItem(KEY, JSON.stringify(h.slice(0, 6))); }
+  catch { try { localStorage.setItem(KEY, JSON.stringify([item])); } catch {} }
   renderHist();
 }
-function renderHist(){ const h = load(); show('hist', h.length > 0); $('histList').innerHTML = h.map((x, i) => `<button type="button" data-i="${i}">Leitura ${esc(x.when || i + 1)}</button>`).join(''); }
+function renderHist(){ const h = load(); show('hist', h.length > 0); $('histList').innerHTML = h.map((x, i) => `<button type="button" data-i="${i}">${esc(x.d.produto || 'Leitura ' + (x.when || i + 1))}</button>`).join(''); }
 
 // Eventos
 $('camBtn').addEventListener('click', openCamera);
-$('closeBtn').addEventListener('click', closeCamera);
-$('readBtn').addEventListener('click', () => stream ? readFrame() : $('still').complete && runOCR($('still'), $('still').naturalWidth, $('still').naturalHeight));
+$('goBtn').addEventListener('click', goBtn);
+$('closeBtn').addEventListener('click', () => { stopCamera(); setView('idle'); ar?.setBox(null); });
+$('soundBtn').addEventListener('click', () => { const on = $('soundBtn').textContent !== '🔊'; $('soundBtn').textContent = on ? '🔊' : '🔇'; $('soundBtn').setAttribute('aria-label', on ? 'Som ligado' : 'Som desligado'); ar?.sound(on); });
 for (const id of ['file', 'file2']) $(id).addEventListener('change', e => { readFile(e.target.files[0]); e.target.value = ''; });
 for (const id of ['inSug', 'inSod', 'inFat']) $(id).addEventListener('input', onManual);
-document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; mode = b.dataset.m; renderAll(); });
-$('histList').addEventListener('click', e => {
+document.querySelector('.seg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; mode = b.dataset.m; renderAll(true); });
+$('histList').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return; const x = load()[+b.dataset.i]; if (!x) return;
-  current = x.d; mode = 'porcao'; if (x.thumb) { $('still').src = x.thumb; show('still', true); show('empty', false); show('bar', true); }
-  renderAll();
+  stopCamera(); current = x.d; mode = 'porcao';
+  $('still').src = x.thumb; await $('still').decode().catch(() => {}); setView('still');
+  ar?.setBox(current.box); drawFound(); renderAll(true);
+  $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 const stage = $('stage');
 stage.addEventListener('dragover', e => e.preventDefault());
@@ -678,7 +880,7 @@ stage.addEventListener('drop', e => { e.preventDefault(); readFile(e.dataTransfe
 document.addEventListener('paste', e => { const f = [...(e.clipboardData?.files || [])].find(f => f.type.startsWith('image/')); if (f) readFile(f); });
 
 renderHist();
-initAR().then(() => renderAll());
+initAR().then(() => { document.fonts?.ready.then(() => ar?.set(displayed(), false)); ar?.set(displayed(), false); });
 </script>
 </body>
 </html>

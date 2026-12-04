@@ -6,8 +6,8 @@ Tire uma foto da tabela nutricional e descubra quanto açúcar, sal e gordura es
 
 | Página | Endereço | O que é |
 |---|---|---|
-| **Clássica** (principal) | `/` | Lê a tabela com a IA do Google Gemini (via Cloudflare Worker). |
-| **3D beta** (em testes) | `/ar/` | Sem IA e sem chave: lê a tabela no próprio celular (Tesseract.js) e mostra três potinhos 3D (Açúcar, Sal e Óleo) sobre a câmera, com Three.js. Tem campos para corrigir os valores à mão. |
+| **Clássica** (principal) | `/` | Lê a tabela com a IA do Google Gemini (via Cloudflare Worker) e mostra cubinhos, sachês e colherzinhas. |
+| **3D beta** (em testes) | `/ar/` | "Foto mágica": o Gemini (pelo mesmo Worker) acha a tabela na foto e lê os valores; do lado dela caem e se empilham, em 3D (Three.js), cubinhos de açúcar, sachês de sal e gotas de óleo, com a linha do limite do dia. Sem internet ou sem limite do Gemini, lê no próprio aparelho (Tesseract.js). Tem campos para corrigir os valores à mão. |
 
 No GitHub Pages: `https://yuri-yksm.github.io/detetive_do_rotulo/` (clássica) e `https://yuri-yksm.github.io/detetive_do_rotulo/ar/` (3D beta).
 
